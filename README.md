@@ -2,7 +2,7 @@
 
 All your market news sources on one screen, side by side:
 RedBox India, CNBC Awaaz, Reuters Business, Moneycontrol, TradingView News Flow and First Squawk,
-plus a native Moneycontrol RSS column as an example.
+plus a filtered **News Desk** column (free Telegram + RSS sources, optional X API) and an ET Markets RSS column.
 
 ## Run it (ready-made build)
 1. Unzip `Market-News-Desk-win64.zip` anywhere (e.g. `C:\Apps\MarketNewsDesk`).
@@ -44,11 +44,52 @@ Click **＋ Add source**, choose the source, type the channel or handle name. Th
 - Column title and colour are automatic, but you can change them. ✎ on a column edits its source/handle.
 - New platforms are added in `renderer/sources.js`, one entry per platform.
 
+## News feed column (merged + filtered)
+One column that **reads** your sources and shows only the news, as a single timeline:
+**＋ Add source → News feed**, then list the sources separated by commas:
+
+| You type | Source | Cost |
+|---|---|---|
+| `@FirstSquawk` or `FirstSquawk` | X account, via the official X API | about $0.005 per post fetched |
+| `tg:channel` or a t.me link | public Telegram channel | free |
+| `r/IndianStreetBets` | Reddit | free |
+| any feed link | RSS / Atom | free |
+
+- **Filter** (chosen per column): *News only* hides promos, greetings, polls and link-only posts and keeps posts with
+  market signals (English + Hindi terms, numbers, %, ₹/$, tickers, BREAKING markers). *Keywords only* or *Everything* also available.
+- The same story from several sources is **merged** into one item ("also @ReutersBiz").
+- 👁 on the column header shows the filtered-out posts (dimmed, with the reason), so you can check the filter.
+- Mute words (⚙ Settings) hide posts on any topic you do not want.
+
+### Free sources in the default News Desk (verified Dec 2026)
+| Source | How it is read |
+|---|---|
+| Moneycontrol, CNBC-TV18, LiveMint | official Telegram channels `tg:moneycontrolcom`, `tg:cnbc_tv18`, `tg:livemint` |
+| ET Markets, LiveMint, Business Standard, CNBC-TV18, BusinessLine | official markets RSS feeds |
+| Reuters (markets, India business) | Google News search `site:reuters.com` (Reuters has no public RSS) |
+| CNBC Awaaz (Hindi) | Google News search `site:hindi.cnbctv18.com` |
+| FirstSquawk, RedBox India | X only: need the X API token |
+
+Moneycontrol's own RSS feeds (`moneycontrol.com/rss/...`) stopped updating around 2024: use its Telegram channel instead.
+Each feed contributes at most its newest 50 items.
+
+### X API setup
+1. Create an app at the X Developer Console (developer.x.com), buy pay-per-use credits, copy the app's **Bearer token**.
+2. Paste it in **⚙ Settings → X API**. It is stored encrypted (Windows DPAPI) in `%APPDATA%\Market News Desk\x-token.bin`
+   and never leaves the main process.
+3. Cost controls: only posts newer than the last one are fetched (first fetch: 10 per account); replies and reposts are skipped;
+   each account is fetched at most every *N* seconds (default 60); fetched posts are cached in `x-cache.json`, so
+   restarts cost nothing; X fetching pauses when the **monthly budget** (default $20) is reached. Settings shows this
+   month's estimated spend. Prices are estimates; check X's rate card.
+
+The filter lives in `renderer/news-filter.js`: `classify(item) -> { keep, reason }`. Swap in an AI classifier later
+without touching anything else.
+
 ## Tips
 - Auto-refresh **skips the column under your mouse**, so it never jumps while you're reading.
 - Keywords are **highlighted** in RSS columns, and new matching headlines raise a **Windows notification**.
 - Links open in your default browser.
-- Settings and columns are saved to `%APPDATA%\market-news-desk\config.json`.
+- Settings and columns are saved to `%APPDATA%\Market News Desk\config.json`.
 
 ## Run from source / develop
 Needs Node.js 20+.
@@ -60,13 +101,14 @@ npm run pack:win     # build dist\Market News Desk-win32-x64
 
 ## Project layout
 ```
-main.js               Main process: window, security, config storage, RSS fetching
+main.js               Main process: window, security, config, RSS / Telegram / X API fetching
 preload.js            Safe bridge (window.api) between UI and main process
 default-config.json   Default columns and settings
 renderer/index.html   UI shell, dialogs
 renderer/styles.css   Dark trading-terminal theme
 renderer/sources.js   Source catalogue (X, Telegram, YouTube, Reddit...): handle -> link
 renderer/app.js       Board, columns, settings. COLUMN_TYPES registry = plug-in point
+renderer/news-filter.js  News filter (news vs noise) + duplicate merging
 ```
 
 ## Adding features later

@@ -127,21 +127,135 @@ const COLUMN_TYPES = {
       return { refresh, home: refresh, currentUrl: () => col.url, applyZoom() {}, destroy: () => feed.remove() };
     },
   },
+
+  // Merged + filtered news from X (official API), Telegram channels and RSS feeds
+  news: {
+    buttons: [{ a: 'hidden', label: '👁', title: 'Show / hide posts the filter removed' }],
+    create(col, body, ctx) {
+      const feed = document.createElement('div');
+      feed.className = 'feed';
+      body.appendChild(feed);
+      const sources = window.parseNewsSources(col.handle);
+      const kindColor = { x: '#e7e9ea', telegram: '#29b6f6', rss: '#fb8c00' };
+      let seen = null; // ids already shown
+      let showHidden = false;
+      let view = null; // { shown, hidden, errors }
+
+      async function refresh() {
+        if (!sources.length) {
+          feed.innerHTML = '<div class="error">No sources. Click ✎ and add X handles, Telegram channels or feed links.</div>';
+          return;
+        }
+        ctx.loading(true);
+        try {
+          const res = await window.api.fetchNews(sources);
+          const opts = { mode: col.filter || 'news', keywords: config.keywords, muteWords: config.muteWords };
+          const kept = [];
+          const hidden = [];
+          for (const it of res.items) {
+            const c = window.NewsFilter.classify(it, opts);
+            (c.keep ? kept : hidden).push(c.keep ? it : { ...it, reason: c.reason });
+          }
+          const shown = window.NewsFilter.dedupe(kept).slice(0, 300);
+          hidden.sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+
+          // New-item flash + keyword notifications (never on the first load)
+          const re = kwRegex();
+          const firstLoad = seen === null;
+          let notified = 0;
+          for (const it of shown) {
+            it.isNew = !firstLoad && !seen.has(it.id);
+            if (it.isNew && re && config.notifyOnKeyword && notified < 3 && new RegExp(re.source, 'i').test(it.text)) {
+              notified++;
+              new Notification(`${col.title} · ${it.source}`, { body: it.text.slice(0, 200) }).onclick = () => it.link && window.api.openExternal(it.link);
+            }
+          }
+          seen = new Set([...shown.map((i) => i.id), ...(seen || [])].slice(0, 2000));
+          view = { shown, hidden: hidden.slice(0, 150), errors: res.errors };
+          draw();
+          ctx.meta(`${shown.length} news · ${hidden.length} filtered · ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`);
+        } catch (err) {
+          feed.innerHTML = `<div class="error">Could not load news: ${esc(err.message || err)}</div>`;
+          ctx.meta('error');
+        } finally {
+          ctx.loading(false);
+        }
+      }
+
+      function itemHtml(it, re) {
+        const color = kindColor[it.kind] || '#8a91a5';
+        const also = it.also?.length ? ` <span class="also">also ${it.also.map(esc).join(', ')}</span>` : '';
+        const reason = it.reason ? ` <span class="reason">${esc(it.reason)}</span>` : '';
+        return `<div class="src"><span class="chip" style="--k:${color}">${esc(it.source)}</span>${also}${reason}` +
+          `<span class="when">${esc(timeAgo(it.date))}</span></div>` +
+          `<div class="t">${highlight(it.text, re).replace(/\n/g, '<br>')}</div>`;
+      }
+
+      function draw() {
+        if (!view) return;
+        const re = kwRegex();
+        const reTest = re ? new RegExp(re.source, 'i') : null;
+        const frag = document.createDocumentFragment();
+        if (view.errors.length) {
+          const e = document.createElement('div');
+          e.className = 'src-errors';
+          e.innerHTML = view.errors.map((x) => `⚠ <b>${esc(x.source)}</b>: ${esc(x.message)}`).join('<br>');
+          frag.appendChild(e);
+        }
+        const list = showHidden ? [...view.shown, ...view.hidden.map((h) => ({ ...h, isHidden: true }))] : view.shown;
+        if (!list.length) {
+          const e = document.createElement('div');
+          e.className = 'empty';
+          e.textContent = view.hidden.length ? `No news yet: ${view.hidden.length} posts were filtered out (👁 to see them).` : 'No posts yet.';
+          frag.appendChild(e);
+        }
+        for (const it of list) {
+          const div = document.createElement('div');
+          div.className = 'item news-item' + (it.isNew ? ' new' : '') + (it.isHidden ? ' hidden-item' : '') +
+            (!it.isHidden && reTest && reTest.test(it.text) ? ' match' : '');
+          div.innerHTML = itemHtml(it, re);
+          div.title = it.link || '';
+          div.onclick = () => it.link && window.api.openExternal(it.link);
+          frag.appendChild(div);
+        }
+        if (showHidden && view.hidden.length) {
+          const n = document.createElement('div');
+          n.className = 'empty';
+          n.textContent = `Showing ${view.hidden.length} filtered-out posts (dimmed). Click 👁 to hide them.`;
+          frag.prepend(n);
+        }
+        feed.replaceChildren(frag);
+      }
+
+      refresh();
+      return {
+        refresh,
+        home: () => { feed.scrollTop = 0; },
+        currentUrl: () => view?.shown[0]?.link || '',
+        applyZoom() {},
+        destroy: () => feed.remove(),
+        actions: { hidden: () => { showHidden = !showHidden; draw(); } },
+      };
+    },
+  },
 };
 
 // ---------- board rendering ----------
 function buildColumn(col, index) {
+  const type = COLUMN_TYPES[col.type] || COLUMN_TYPES.web;
   const el = document.createElement('section');
   el.className = 'column';
   el.style.setProperty('--c', col.color || '#2962ff');
+  const extra = (type.buttons || []).map((b) => `<button data-a="${esc(b.a)}" title="${esc(b.title)}">${esc(b.label)}</button>`).join('');
   el.innerHTML = `
     <div class="loading"></div>
     <div class="col-head">
       <span class="badge">${esc(window.sourceById(col.source).badge)}</span>
-      <div class="col-title" title="${esc(col.url)}">${esc(col.title)}</div>
+      <div class="col-title" title="${esc(col.type === 'news' ? col.handle : col.url)}">${esc(col.title)}</div>
       <span class="col-meta"></span>
       <button data-a="left" title="Move left">◀</button>
       <button data-a="right" title="Move right">▶</button>
+      ${extra}
       <button data-a="home" title="Back to source home">⌂</button>
       <button data-a="refresh" title="Reload">⟳</button>
       <button data-a="open" title="Open in browser">↗</button>
@@ -155,14 +269,14 @@ function buildColumn(col, index) {
     loading: (on) => el.classList.toggle('is-loading', on),
     meta: (t) => { metaEl.textContent = t; },
   };
-  const type = COLUMN_TYPES[col.type] || COLUMN_TYPES.web;
   const impl = type.create(col, body, ctx);
 
   el.querySelector('.col-head').addEventListener('click', (e) => {
     const a = e.target.dataset?.a; if (!a) return;
-    if (a === 'refresh') impl.refresh();
+    if (impl.actions?.[a]) impl.actions[a]();
+    else if (a === 'refresh') impl.refresh();
     else if (a === 'home') impl.home();
-    else if (a === 'open') window.api.openExternal(impl.currentUrl());
+    else if (a === 'open') { const u = impl.currentUrl(); if (u) window.api.openExternal(u); }
     else if (a === 'edit') openColumnDialog(col);
     else if (a === 'remove') { if (confirm(`Remove "${col.title}"?`)) { config.columns.splice(config.columns.indexOf(col), 1); save(); render(); } }
     else if (a === 'left' || a === 'right') moveColumn(col, a === 'left' ? -1 : 1);
@@ -225,7 +339,9 @@ const fCol = () => $('#formColumn');
 const handlesFromInput = () => {
   const src = window.sourceById(fCol().source.value);
   const raw = fCol().handle.value;
-  // URLs, feed links and search phrases are single entries; handles may be comma-separated
+  // URLs, feed links and search phrases are single entries; handles may be comma-separated.
+  // A news feed is one column whose list of sources is the whole input.
+  if (src.news) return raw.trim() ? [raw.trim()] : [];
   if (['rss', 'website', 'googlenews'].includes(src.id) || /^https?:/i.test(raw.trim())) return [raw.trim()];
   return raw.split(',').map((h) => h.trim()).filter(Boolean);
 };
@@ -235,9 +351,21 @@ function updateColumnPreview() {
   const src = window.sourceById(f.source.value);
   $('#handleLabel').textContent = src.field.label;
   f.handle.placeholder = src.field.placeholder;
-  $('#multiHint').style.display = editing ? 'none' : '';
+  $('#multiHint').style.display = editing || src.news ? 'none' : '';
+  $('#newsHint').style.display = src.news ? '' : 'none';
+  $('#filterRow').style.display = src.news ? '' : 'none';
+  $('#pvLabel').textContent = src.news ? 'Reads:' : 'Opens:';
   const hs = handlesFromInput();
   const h = hs[0] ?? '';
+  if (src.news) {
+    if (!titleTouched) f.title.value = 'News feed';
+    f.title.placeholder = 'Auto';
+    const list = window.parseNewsSources(h);
+    const name = { x: '𝕏 X API', telegram: 'TG', rss: 'RSS' };
+    $('#urlPreview').textContent = list.length ? list.map((s) => `${name[s.kind]}  ${s.label}`).join('\n') : '—';
+    $('#colError').textContent = '';
+    return;
+  }
   if (!titleTouched) f.title.value = hs.length > 1 ? '' : (h || src.optional ? src.title(h) : '');
   f.title.placeholder = hs.length > 1 ? `${hs.length} columns, auto titles` : 'Auto';
   $('#urlPreview').textContent = h || src.optional
@@ -254,7 +382,7 @@ $('#selSource').addEventListener('change', () => {
 $('#inpHandle').addEventListener('input', () => {
   // Pasted a full link? Switch to the matching source automatically.
   const f = fCol();
-  const d = window.detectSource(f.handle.value);
+  const d = window.sourceById(f.source.value).news ? null : window.detectSource(f.handle.value);
   if (d) {
     const target = d.source.id === 'website' && f.source.value === 'rss' ? 'rss' : d.source.id;
     if (target !== f.source.value) { f.source.value = target; f.color.value = window.sourceById(target).color; }
@@ -274,6 +402,7 @@ function openColumnDialog(col = null) {
   f.title.value = col?.title || '';
   titleTouched = !!col;
   f.color.value = col?.color || src.color;
+  f.filter.value = col?.filter || 'news';
   updateColumnPreview();
   $('#dlgColumn').showModal();
   f.handle.focus();
@@ -285,13 +414,18 @@ $('#formColumn').addEventListener('submit', (e) => {
   const src = window.sourceById(f.source.value);
   const handles = handlesFromInput();
   if (!handles.length && !src.optional) { e.preventDefault(); $('#colError').textContent = `Please enter a ${src.field.label.toLowerCase()}.`; return; }
+  if (src.news && !window.parseNewsSources(handles[0]).length) {
+    e.preventDefault(); $('#colError').textContent = 'No sources recognised. Use @handle, tg:channel or a feed link.'; return;
+  }
   const list = handles.length ? handles : [''];
   const cols = list.map((h) => ({
-    source: src.id, handle: h, type: src.type, url: cleanUrl(src.build(h)),
+    source: src.id, handle: h, type: src.type, url: src.news ? '' : cleanUrl(src.build(h)),
     title: (list.length === 1 && f.title.value.trim()) || src.title(h), color: f.color.value,
+    ...(src.news ? { filter: f.filter.value } : {}),
   }));
-  const bad = cols.find((c) => !/^https:\/\//i.test(c.url));
+  const bad = cols.find((c) => c.type !== 'news' && !/^https:\/\//i.test(c.url));
   if (bad) { e.preventDefault(); $('#colError').textContent = `"${bad.url}" is not a valid https:// link.`; return; }
+  if (editing && editing.type === 'news' && !src.news) delete editing.filter;
   if (editing) Object.assign(editing, cols[0]);
   else cols.forEach((c, i) => config.columns.push({ id: 'c' + Date.now().toString(36) + i, ...c }));
   save(); render();
@@ -305,8 +439,26 @@ function openSettings() {
   f.zoom.value = config.zoom;
   f.keywords.value = (config.keywords || []).join(', ');
   f.notifyOnKeyword.checked = !!config.notifyOnKeyword;
+  f.muteWords.value = (config.muteWords || []).join(', ');
+  f.xToken.value = '';
+  f.xMinIntervalSeconds.value = config.xMinIntervalSeconds ?? 60;
+  f.xMonthlyBudgetUSD.value = config.xMonthlyBudgetUSD ?? 20;
+  showXStatus();
   $('#dlgSettings').showModal();
 }
+
+async function showXStatus() {
+  const s = await window.api.xStatus();
+  const u = s.usage;
+  $('#xStatus').textContent = (s.hasToken ? '✔ Token saved (encrypted on this PC).' : '✖ No token saved yet.') +
+    ` This month (${u.month}, estimate): ${u.postReads.toLocaleString('en-IN')} post reads + ${u.userReads} account lookups ≈ $${u.costUSD.toFixed(2)}`;
+  $('#btnForgetToken').style.display = s.hasToken ? '' : 'none';
+}
+$('#btnForgetToken').onclick = async () => {
+  if (!confirm('Remove the saved X API token from this PC?')) return;
+  await window.api.setXToken('');
+  showXStatus();
+};
 $('#dlgSettings').addEventListener('close', async () => {
   const rv = $('#dlgSettings').returnValue;
   if (rv === 'reset') {
@@ -321,11 +473,18 @@ $('#dlgSettings').addEventListener('close', async () => {
   config.zoom = Math.min(1.5, Math.max(0.5, Number(f.zoom.value) || 1));
   config.keywords = f.keywords.value.split(',').map((s) => s.trim()).filter(Boolean);
   config.notifyOnKeyword = f.notifyOnKeyword.checked;
-  save();
+  config.muteWords = f.muteWords.value.split(',').map((s) => s.trim()).filter(Boolean);
+  config.xMinIntervalSeconds = Math.max(15, Number(f.xMinIntervalSeconds.value) || 60);
+  config.xMonthlyBudgetUSD = Math.max(0, Number(f.xMonthlyBudgetUSD.value) || 0);
+  await save();
+  if (f.xToken.value.trim()) {
+    try { await window.api.setXToken(f.xToken.value.trim()); } catch (err) { alert(`Could not save the X token: ${err.message || err}`); }
+    f.xToken.value = '';
+  }
   if (widthChanged) document.documentElement.style.setProperty('--col-w', `${config.columnWidth}px`);
   for (const { impl } of instances.values()) impl.applyZoom();
   scheduleRefresh();
-  for (const c of config.columns) if (c.type === 'rss') instances.get(c.id)?.impl.refresh();
+  for (const c of config.columns) if (c.type === 'rss' || c.type === 'news') instances.get(c.id)?.impl.refresh();
 });
 
 // ---------- top bar ----------

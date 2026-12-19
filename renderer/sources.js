@@ -15,6 +15,14 @@ const firstPath = (u) => u.pathname.split('/').filter(Boolean)[0] || '';
 
 window.SOURCES = [
   {
+    // Merged, filtered headline feed (X API + Telegram + RSS). See parseNewsSources below.
+    id: 'news', label: 'News feed (merged + filtered)', badge: '📰', color: '#ffd54f', type: 'news', news: true,
+    field: { label: 'Sources (X handles, Telegram channels, feed links)', placeholder: '@FirstSquawk, @redboxindia, tg:marketnews, https://…/rss.xml' },
+    build: () => '',
+    title: () => 'News feed',
+    match: () => null,
+  },
+  {
     id: 'x', label: 'X (Twitter)', badge: '𝕏', color: '#e7e9ea', type: 'web',
     field: { label: 'Handle', placeholder: 'redboxindia  or  @FirstSquawk' },
     build: (h) => `https://x.com/${clean(h)}`,
@@ -87,7 +95,7 @@ window.SOURCES = [
   },
   {
     id: 'rss', label: 'RSS / Atom feed', badge: 'RSS', color: '#fb8c00', type: 'rss',
-    field: { label: 'Feed URL', placeholder: 'https://www.moneycontrol.com/rss/latestnews.xml' },
+    field: { label: 'Feed URL', placeholder: 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms' },
     build: (h) => String(h).trim(),
     title: (h) => { const u = tryUrl(String(h).trim()); return u ? u.hostname.replace(/^www\./, '') : 'Feed'; },
     match: (u) => (/(rss|atom|feed|\.xml)/i.test(u.pathname + u.search) ? u.toString() : null),
@@ -112,6 +120,41 @@ window.detectSource = (text) => {
     if (h !== null && h !== undefined) return { source: s, handle: h };
   }
   return null;
+};
+
+// News feed source list -> [{ kind: 'x'|'telegram'|'rss', id, label }]
+//   @handle or handle      -> X account (X API)
+//   tg:channel, t.me/...   -> public Telegram channel
+//   r/subreddit            -> Reddit feed
+//   any other link         -> RSS / Atom feed (x.com and t.me links are recognised)
+window.parseNewsSources = (text) => {
+  const out = [];
+  const seen = new Set();
+  const add = (kind, id, label) => {
+    const key = `${kind}:${kind === 'rss' ? id : id.toLowerCase()}`;
+    if (!id || seen.has(key)) return;
+    seen.add(key);
+    out.push({ kind, id, label });
+  };
+  for (let tok of String(text || '').split(/[\s,;]+/).filter(Boolean)) {
+    if (/^(t\.me|telegram\.me|x\.com|twitter\.com)\//i.test(tok)) tok = `https://${tok}`;
+    const tg = tok.match(/^(tg|telegram):@?(\w+)$/i);
+    if (tg) { add('telegram', tg[2], `TG · ${tg[2]}`); continue; }
+    const r = tok.match(/^\/?r\/(\w+)$/i);
+    if (r) { add('rss', window.sourceById('reddit').build(r[1]), `r/${r[1]}`); continue; }
+    if (/^https?:\/\//i.test(tok)) {
+      const d = window.detectSource(tok);
+      if (d?.source.id === 'x') add('x', clean(d.handle), `@${clean(d.handle)}`);
+      else if (d?.source.id === 'telegram') add('telegram', clean(d.handle), `TG · ${clean(d.handle)}`);
+      else if (d && ['googlenews', 'rss'].includes(d.source.id)) add('rss', tok, d.source.title(d.handle)); // already a feed: keep as-is
+      else if (d && d.source.type === 'rss') { const u = d.source.build(d.handle); add('rss', u, d.source.title(d.handle)); }
+      else add('rss', tok, tryUrl(tok)?.hostname.replace(/^www\./, '') || tok);
+      continue;
+    }
+    const h = clean(tok);
+    if (/^\w{1,15}$/.test(h)) add('x', h, `@${h}`);
+  }
+  return out;
 };
 
 // For columns saved before sources existed: work out source + handle from the URL

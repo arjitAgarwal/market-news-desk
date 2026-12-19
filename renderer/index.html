@@ -31,9 +31,20 @@
         <input name="handle" id="inpHandle" autocomplete="off" />
       </label>
       <p class="hint" id="multiHint">Add several at once by separating them with commas, e.g. <code>FirstSquawk, ReutersBiz, DeItaone</code>. You can also paste a full link and the source is detected automatically.</p>
+      <p class="hint" id="newsHint" style="display:none">One column that merges every source into a single timeline and keeps only the news.
+        Separate sources with commas: <code>@FirstSquawk</code> = X account (needs an X API token, see ⚙ Settings; costs per post read),
+        <code>tg:channel</code> = public Telegram channel (free), <code>r/IndianStreetBets</code> = Reddit, any feed link = RSS (free).
+        Pasting x.com / t.me links works too.</p>
+      <label id="filterRow" style="display:none">Filter
+        <select name="filter">
+          <option value="news">News only: hides promos, chit-chat and duplicates</option>
+          <option value="keywords">Only posts with my keywords (⚙ Settings)</option>
+          <option value="all">Everything (only merges duplicates)</option>
+        </select>
+      </label>
       <label>Column title <input name="title" id="inpTitle" placeholder="Auto" /></label>
       <label>Accent colour <input name="color" type="color" value="#26a69a" /></label>
-      <div class="preview"><span class="pv-label">Opens:</span> <span id="urlPreview">—</span></div>
+      <div class="preview"><span class="pv-label" id="pvLabel">Opens:</span> <span id="urlPreview">—</span></div>
       <p class="error-text" id="colError"></p>
       <menu>
         <button value="cancel" formnovalidate>Cancel</button>
@@ -58,7 +69,25 @@
       <label>Highlight / alert keywords (comma separated)
         <input name="keywords" placeholder="RBI, Nifty, Fed" />
       </label>
-      <label class="row"><input name="notifyOnKeyword" type="checkbox" /> Desktop notification when an RSS headline matches a keyword</label>
+      <label class="row"><input name="notifyOnKeyword" type="checkbox" /> Desktop notification when a new headline (RSS or News feed) matches a keyword</label>
+      <label>Mute words: News feed columns hide posts containing these (comma separated)
+        <input name="muteWords" placeholder="e.g. crypto, astrology" />
+      </label>
+      <fieldset>
+        <legend>X API (for X handles in News feed columns)</legend>
+        <label>Bearer token (from the X Developer Console, Keys and tokens)
+          <input name="xToken" type="password" autocomplete="off" placeholder="Paste to set or replace; leave empty to keep" />
+        </label>
+        <p class="hint" id="xStatus"></p>
+        <label>Fetch each X account at most every (seconds)
+          <input name="xMinIntervalSeconds" type="number" min="15" step="5" />
+        </label>
+        <label>Monthly X budget in USD (X fetching pauses when reached, 0 = no limit)
+          <input name="xMonthlyBudgetUSD" type="number" min="0" step="1" />
+        </label>
+        <p class="hint">X charges about $0.005 per post fetched (Dec 2026 estimate). Only new posts are fetched, replies and reposts are skipped,
+          and fetched posts are cached on disk, so restarts cost nothing. <button type="button" id="btnForgetToken">Forget token</button></p>
+      </fieldset>
       <menu>
         <button value="reset" id="btnReset" formnovalidate class="danger">Reset to defaults</button>
         <button value="cancel" formnovalidate>Cancel</button>
@@ -68,6 +97,7 @@
   </dialog>
 
   <script src="sources.js"></script>
+  <script src="news-filter.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
