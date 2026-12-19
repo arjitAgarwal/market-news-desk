@@ -1,0 +1,78 @@
+{
+  "autoRefreshSeconds": 180,
+  "columnWidth": 380,
+  "zoom": 0.85,
+  "keywords": [
+    "RBI",
+    "Nifty",
+    "Sensex",
+    "Fed",
+    "breaking"
+  ],
+  "notifyOnKeyword": true,
+  "columns": [
+    {
+      "id": "redboxindia",
+      "title": "RedBox India",
+      "type": "web",
+      "url": "https://x.com/redboxindia",
+      "color": "#e53935",
+      "source": "x",
+      "handle": "redboxindia"
+    },
+    {
+      "id": "cnbc_awaaz",
+      "title": "CNBC Awaaz",
+      "type": "web",
+      "url": "https://x.com/cnbc_awaaz",
+      "color": "#1e88e5",
+      "source": "x",
+      "handle": "cnbc_awaaz"
+    },
+    {
+      "id": "reutersbiz",
+      "title": "Reuters Business",
+      "type": "web",
+      "url": "https://x.com/ReutersBiz",
+      "color": "#fb8c00",
+      "source": "x",
+      "handle": "ReutersBiz"
+    },
+    {
+      "id": "moneycontrol",
+      "title": "Moneycontrol",
+      "type": "web",
+      "url": "https://x.com/moneycontrolcom",
+      "color": "#43a047",
+      "source": "x",
+      "handle": "moneycontrolcom"
+    },
+    {
+      "id": "tv_newsflow",
+      "title": "TradingView News Flow",
+      "type": "web",
+      "url": "https://www.tradingview.com/news-flow/",
+      "color": "#2962ff",
+      "source": "tradingview",
+      "handle": ""
+    },
+    {
+      "id": "firstsquawk",
+      "title": "First Squawk",
+      "type": "web",
+      "url": "https://x.com/FirstSquawk",
+      "color": "#8e24aa",
+      "source": "x",
+      "handle": "FirstSquawk"
+    },
+    {
+      "id": "mc_rss",
+      "title": "Moneycontrol Latest (RSS)",
+      "type": "rss",
+      "url": "https://www.moneycontrol.com/rss/latestnews.xml",
+      "color": "#00897b",
+      "source": "rss",
+      "handle": "https://www.moneycontrol.com/rss/latestnews.xml"
+    }
+  ]
+}

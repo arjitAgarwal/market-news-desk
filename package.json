@@ -1,0 +1,19 @@
+{
+  "name": "market-news-desk",
+  "productName": "Market News Desk",
+  "version": "1.0.0",
+  "description": "Multi-column market news desk for Windows: X accounts, TradingView News Flow and RSS feeds on one screen.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-packager . \"Market News Desk\" --platform=win32 --arch=x64 --out=dist --overwrite --prune=true"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "fast-xml-parser": "^4.4.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "@electron/packager": "^18.3.0"
+  }
+}
