@@ -5,6 +5,7 @@ const fs = require('fs');
 const { XMLParser } = require('fast-xml-parser');
 
 const DEFAULT_CONFIG = require('./default-config.json');
+const createAI = require('./ai');
 // Plain Chrome user agent (some sites serve degraded pages to "Electron" UAs)
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -356,11 +357,12 @@ async function fetchXHandle(handle) {
 
 // Free sources: short memo so several columns / quick refreshes don't refetch
 const freeCache = new Map(); // key -> { at, items }
-async function memo(key, fn, ms = 20000) {
+function memo(key, fn, ms = 20000) {
   const hit = freeCache.get(key);
   if (hit && Date.now() - hit.at < ms) return hit.items;
-  const items = await fn();
+  const items = fn(); // a promise, so simultaneous requests share one download
   freeCache.set(key, { at: Date.now(), items });
+  items.catch(() => freeCache.delete(key));
   return items;
 }
 
@@ -437,6 +439,30 @@ ipcMain.handle('x:status', () => ({
 ipcMain.handle('x:setToken', (_e, token) => {
   setXToken(token);
   return !!getXToken();
+});
+
+// Ask AI
+const ai = createAI({ keyFile: () => userFile('ai-keys.bin'), safeStorage });
+const aiRunning = new Map(); // request id -> AbortController
+ipcMain.handle('ai:status', () => ai.status());
+ipcMain.handle('ai:setKey', (_e, provider, key) => ai.setKey(provider, key));
+ipcMain.handle('ai:models', (_e, provider) => ai.models(provider));
+ipcMain.handle('ai:stop', (_e, id) => aiRunning.get(id)?.abort());
+ipcMain.handle('ai:ask', async (e, { id, provider, model, messages }) => {
+  const ctrl = new AbortController();
+  aiRunning.set(id, ctrl);
+  try {
+    const note = await ai.ask({ provider, model, messages }, (text) => {
+      if (!e.sender.isDestroyed()) e.sender.send('ai:text', { id, text });
+    }, ctrl.signal);
+    return { note };
+  } catch (err) {
+    if (ctrl.signal.aborted) return { note: 'Stopped.' };
+    if (err instanceof TypeError && /fetch failed|terminated/.test(err.message)) throw new Error('Could not reach the AI provider. Check your internet connection.');
+    throw err;
+  } finally {
+    aiRunning.delete(id);
+  }
 });
 
 // ---------- App lifecycle ----------

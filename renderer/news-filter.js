@@ -17,6 +17,9 @@
   ].join('|') + ')\\b|(^|\\s)#ad\\b', 'i');
   const PROMO_HI = /(सब्सक्राइब|लाइव देखें|देखिए लाइव|जुड़ें|डाउनलोड करें|लिंक पर क्लिक)/;
 
+  // Stock quote pages that turn up in news searches, e.g. "BEL Share Price"
+  const QUOTE_PAGE = /^.{2,50}\b(share|stock) price( today| live)*\W*$|\bon NSE\/BSE$|\bmarket cap\W+(NSE|BSE):/i;
+
   // Greetings, polls, engagement bait
   const CHATTER = /^(gm|good (morning|night|evening)|happy |wishing |congrat|thank you|thanks)|\b(poll|quiz|guess the|comment below|retweet if|like if|what do you think|your views\??|agree\?)\b/i;
   const CHATTER_HI = /^(सुप्रभात|शुभ प्रभात|शुभकामनाएं)/;
@@ -62,6 +65,7 @@
     if (mode === 'keywords') return kw && kw.test(full) ? { keep: true } : { keep: false, reason: 'no keyword' };
 
     if (PROMO.test(full) || PROMO_HI.test(full)) return { keep: false, reason: 'promo' };
+    if (QUOTE_PAGE.test(body)) return { keep: false, reason: 'price page' };
     if (CHATTER.test(body) || CHATTER_HI.test(body)) return { keep: false, reason: 'chit-chat' };
     if (body.replace(/[#@]\w+/g, '').trim().length < 20) return { keep: false, reason: 'too short / link only' };
     const signal = MARKERS.test(body) || MARKET_TERMS.test(full) || MARKET_TERMS_HI.test(full) ||

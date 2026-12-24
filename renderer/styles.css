@@ -11,8 +11,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font: 13px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+body { display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
 
-.topbar { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+.topbar { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
   background: var(--panel); border-bottom: 1px solid var(--border); }
 .brand { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: #00c853; box-shadow: 0 0 8px #00c853; }
@@ -26,7 +28,12 @@ button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { color: #ef5350; margin-right: auto; }
 
-.board { height: calc(100% - 44px); display: flex; gap: 8px; padding: 8px;
+.tabs { flex: none; display: flex; gap: 4px; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
+.tabs button { border-radius: 6px 6px 0 0; border-bottom: 0; padding: 7px 16px; background: transparent; border-color: transparent; color: var(--muted); font-weight: 600; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { background: var(--bg); border-color: var(--border); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+
+.board { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 8px;
   overflow-x: auto; overflow-y: hidden; }
 .board::-webkit-scrollbar { height: 10px; }
 .board::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
@@ -98,3 +105,34 @@ dialog { max-height: 92vh; overflow-y: auto; }
 fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px 2px; margin: 4px 0 10px; }
 legend { color: var(--text); padding: 0 4px; }
 fieldset button { padding: 1px 8px; font-size: 12px; }
+
+/* Market, gain/loss and AI tabs */
+.toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex-wrap: wrap; background: var(--panel-2);
+  border-top: 3px solid var(--c, var(--accent)); border-bottom: 1px solid var(--border); }
+.toolbar select, .toolbar input:not([type=checkbox]) { padding: 5px 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.column:hover .toolbar .col-meta { display: inline; }
+.topics { display: flex; gap: 6px; flex-wrap: wrap; }
+.topic { border-radius: 14px; padding: 3px 12px; }
+.topic.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.search { display: flex; gap: 6px; margin-left: auto; }
+.search input { width: 260px; }
+
+/* Split screen: gain news on the left, loss news on the right */
+.half.gain { --c: #26a69a; } .half.loss { --c: #ef5350; }
+.half { flex: 1 1 50%; position: relative; }
+.half h4 { margin: 0; padding: 8px 11px; color: var(--c); background: var(--panel-2);
+  border-top: 3px solid var(--c); border-bottom: 1px solid var(--border); display: flex; }
+.half-meta { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 400; }
+
+.ai-context { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.ai-log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; user-select: text; }
+.msg { max-width: min(860px, 88%); padding: 9px 13px; border-radius: 10px; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+.msg.assistant { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+.ai-h { font-weight: 700; margin-top: 6px; } .ai-gap { height: 8px; }
+.ai-wait { color: var(--muted); } .ai-note { color: #ffb74d; font-size: 12px; margin-top: 6px; }
+.ai-empty { color: var(--muted); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ai-setup { padding: 8px 14px; color: #ffb74d; }
+.ai-form { display: flex; gap: 8px; padding: 10px 14px 4px; border-top: 1px solid var(--border); }
+.ai-form textarea { flex: 1; resize: none; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+#viewAI .hint { margin: 0; padding: 0 14px 8px; }

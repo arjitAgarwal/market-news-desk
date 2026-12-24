@@ -15,6 +15,7 @@
   ],
   "notifyOnKeyword": true,
   "muteWords": [],
+  "ai": { "provider": "gemini", "models": {} },
   "xMinIntervalSeconds": 3600,
   "xPostsPerFetch": 5,
   "xMonthlyBudgetUSD": 5,

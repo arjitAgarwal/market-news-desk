@@ -57,6 +57,7 @@ const COLUMN_TYPES = {
           const kept = [];
           const hidden = [];
           for (const it of res.items) {
+            if (col.accept && !col.accept(it)) continue; // e.g. only news about falling stocks
             const c = window.NewsFilter.classify(it, opts);
             (c.keep ? kept : hidden).push(c.keep ? it : { ...it, reason: c.reason });
           }
@@ -69,7 +70,7 @@ const COLUMN_TYPES = {
           let notified = 0;
           for (const it of shown) {
             it.isNew = !firstLoad && !seen.has(it.id);
-            if (it.isNew && re && config.notifyOnKeyword && notified < 3 && new RegExp(re.source, 'i').test(it.text)) {
+            if (it.isNew && re && col.notify !== false && config.notifyOnKeyword && notified < 3 && new RegExp(re.source, 'i').test(it.text)) {
               notified++;
               new Notification(`${col.title} · ${it.source}`, { body: it.text.slice(0, 200) }).onclick = () => it.link && window.api.openExternal(it.link);
             }
@@ -132,6 +133,7 @@ const COLUMN_TYPES = {
           n.textContent = `Showing ${view.hidden.length} filtered-out posts (dimmed). Click 👁 to hide them.`;
           frag.prepend(n);
         }
+        if (!feed.offsetParent) { feed.replaceChildren(frag); return; } // tab not on screen: the browser keeps the scroll position
         // When scrolled down, keep the item being read in place as new ones arrive above it
         const top = feed.scrollTop;
         const anchor = top > 0 ? [...feed.children].find((n) => n.dataset.id && n.offsetTop + n.offsetHeight > top) : null;
@@ -144,6 +146,7 @@ const COLUMN_TYPES = {
       refresh();
       return {
         refresh,
+        items: () => view?.shown || [],
         destroy: () => feed.remove(),
         actions: { hidden: () => { showHidden = !showHidden; draw(); } },
       };
@@ -197,7 +200,35 @@ function render() {
   scheduleRefresh();
 }
 
+// ---------- tabs ----------
+// The News feed always keeps running (for alerts); other tabs load when first opened
+// and refresh only while they are on screen.
+const TABS = {
+  feed: { el: '#board' },
+  market: { el: '#viewMarket', view: () => window.MarketView },
+  momentum: { el: '#viewMomentum', view: () => window.MomentumView },
+  ai: { el: '#viewAI', view: () => window.AIView },
+};
+let activeTab = 'feed';
+function showTab(id) {
+  activeTab = id;
+  for (const [k, t] of Object.entries(TABS)) {
+    $(t.el).hidden = k !== id;
+    $(`#tabs [data-tab="${k}"]`).classList.toggle('on', k === id);
+  }
+  const t = TABS[id];
+  if (!t.view) return;
+  if (!t.ready) { t.ready = true; t.at = Date.now(); t.view().init($(t.el)); }
+  else if (Date.now() - t.at > 60000) refreshTab();
+}
+function refreshTab() {
+  const t = TABS[activeTab];
+  if (t.view && t.ready) { t.at = Date.now(); t.view().refresh(); }
+}
+$('#tabs').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+
 function refreshAll() {
+  refreshTab();
   for (const { impl } of instances.values()) impl.refresh();
   setStatus('Refreshed ' + new Date().toLocaleTimeString('en-IN'));
 }
@@ -213,6 +244,7 @@ function scheduleRefresh() {
     nextRefreshAt = Date.now() + secs * 1000;
     showRefreshTimes();
     for (const { impl } of instances.values()) impl.refresh();
+    refreshTab();
   }, secs * 1000);
 }
 
@@ -355,7 +387,66 @@ function showCustomRefresh() {
 }
 $('#selRefresh').addEventListener('change', showCustomRefresh);
 
-function openSettings() {
+// AI settings: one set of fields, switched by provider; edits are kept until Save / Cancel
+let aiDraft = {}; // provider -> { key, model }
+let aiList = [];
+const aiFields = () => { const f = $('#formSettings'); return { sel: f.aiProvider, key: f.aiKey, model: f.aiModel }; };
+function showAiProvider() {
+  const { sel, key, model } = aiFields();
+  const p = aiList.find((x) => x.id === sel.value);
+  sel.dataset.shown = p.id;
+  key.value = aiDraft[p.id]?.key || '';
+  model.value = aiDraft[p.id]?.model ?? config.ai?.models?.[p.id] ?? '';
+  model.placeholder = `${p.defaultModel} (default)`;
+  $('#aiModels').replaceChildren();
+  $('#aiStatus').textContent = p.hasKey ? '✔ Key saved (encrypted on this PC).' : '✖ No key saved yet.';
+  $('#aiKeyHint').textContent = {
+    gemini: 'Free key: aistudio.google.com → Get API key. The default model has a free tier with daily limits; Google may use free-tier content to improve its products.',
+    openai: 'Key: platform.openai.com → API keys. Paid separately from a ChatGPT Plus subscription.',
+    claude: 'Key: platform.claude.com → API keys. Paid separately from a Claude Pro subscription.',
+  }[p.id];
+  $('#btnForgetAiKey').style.display = p.hasKey ? '' : 'none';
+}
+function keepAiDraft() {
+  const { sel, key, model } = aiFields();
+  if (sel.dataset.shown) aiDraft[sel.dataset.shown] = { key: key.value, model: model.value };
+}
+async function loadAiSettings() {
+  aiDraft = {};
+  aiList = await window.api.aiStatus();
+  const { sel } = aiFields();
+  sel.replaceChildren(...aiList.map((p) => new Option(p.label, p.id)));
+  sel.value = config.ai?.provider || 'gemini';
+  showAiProvider();
+}
+$('#formSettings').aiProvider.addEventListener('change', () => { keepAiDraft(); showAiProvider(); });
+$('#btnForgetAiKey').onclick = async () => {
+  const id = aiFields().sel.value;
+  if (!confirm('Remove this saved API key from this PC?')) return;
+  await window.api.setAiKey(id, '');
+  aiList = await window.api.aiStatus();
+  keepAiDraft(); showAiProvider();
+  if (TABS.ai.ready) window.AIView.onSettings();
+};
+$('#btnAiModels').onclick = async () => {
+  const { sel, key } = aiFields();
+  const id = sel.value;
+  const st = $('#aiStatus');
+  st.textContent = 'Checking…';
+  try {
+    if (key.value.trim()) { await window.api.setAiKey(id, key.value.trim()); key.value = ''; aiList = await window.api.aiStatus(); }
+    const list = await window.api.aiModels(id);
+    if (sel.value !== id) return;
+    keepAiDraft(); showAiProvider();
+    $('#aiModels').replaceChildren(...list.map((m) => new Option(m, m)));
+    st.textContent = `✔ Key works. ${list.length} models available: clear the model box to see the list.`;
+  } catch (err) {
+    st.textContent = `✖ ${String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
+  }
+};
+
+async function openSettings(toAi = false) {
+  await loadAiSettings();
   const f = $('#formSettings');
   const secs = Number(config.autoRefreshSeconds) || 0;
   const preset = [...f.refreshPreset.options].some((o) => o.value === String(secs));
@@ -372,6 +463,7 @@ function openSettings() {
   f.xMonthlyBudgetUSD.value = config.xMonthlyBudgetUSD ?? 5;
   showXStatus();
   $('#dlgSettings').showModal();
+  if (toAi === true) { $('#aiSettings').scrollIntoView(); f.aiKey.focus(); }
 }
 
 async function showXStatus() {
@@ -403,7 +495,17 @@ $('#dlgSettings').addEventListener('close', async () => {
   config.xMinIntervalSeconds = Math.max(15, Number(f.xMinIntervalSeconds.value) || 3600);
   config.xPostsPerFetch = Math.min(100, Math.max(5, Math.round(Number(f.xPostsPerFetch.value)) || 5));
   config.xMonthlyBudgetUSD = Math.max(0, Number(f.xMonthlyBudgetUSD.value) || 0);
+  keepAiDraft();
+  const models = { ...config.ai?.models };
+  for (const [id, d] of Object.entries(aiDraft)) { if (d.model.trim()) models[id] = d.model.trim(); else delete models[id]; }
+  config.ai = { provider: f.aiProvider.value, models };
   await save();
+  for (const [id, d] of Object.entries(aiDraft)) {
+    if (!d.key.trim()) continue;
+    try { await window.api.setAiKey(id, d.key.trim()); } catch (err) { alert(`Could not save the AI key: ${err.message || err}`); }
+  }
+  f.aiKey.value = ''; aiDraft = {};
+  if (TABS.ai.ready) window.AIView.onSettings();
   if (f.xToken.value.trim()) {
     try { await window.api.setXToken(f.xToken.value.trim()); } catch (err) { alert(`Could not save the X token: ${err.message || err}`); }
     f.xToken.value = '';
@@ -415,9 +517,10 @@ $('#dlgSettings').addEventListener('close', async () => {
 // ---------- top bar ----------
 $('#btnRefreshAll').onclick = refreshAll;
 $('#btnAdd').onclick = () => openColumnDialog();
-$('#btnSettings').onclick = openSettings;
+$('#btnSettings').onclick = () => openSettings();
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === 'r') { e.preventDefault(); refreshAll(); }
+  if (e.ctrlKey && /^[1-4]$/.test(e.key) && !document.querySelector('dialog[open]')) { e.preventDefault(); showTab(Object.keys(TABS)[e.key - 1]); }
 });
 setInterval(() => {
   $('#clock').textContent = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false }) + ' IST';
@@ -427,4 +530,5 @@ setInterval(() => {
 (async () => {
   config = await window.api.getConfig();
   render();
+  showTab('feed');
 })();

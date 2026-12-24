@@ -19,7 +19,17 @@
     <button id="btnSettings" title="Settings">⚙ Settings</button>
   </header>
 
+  <nav id="tabs" class="tabs">
+    <button data-tab="feed" class="on" title="Ctrl+1">News Feed</button>
+    <button data-tab="market" title="Ctrl+2">Market News</button>
+    <button data-tab="momentum" title="Ctrl+3">Gain &amp; Loss News</button>
+    <button data-tab="ai" title="Ctrl+4">Ask AI</button>
+  </nav>
+
   <main id="board" class="board"></main>
+  <main id="viewMarket" class="board" hidden></main>
+  <main id="viewMomentum" class="board" hidden></main>
+  <main id="viewAI" class="board" hidden></main>
 
   <!-- Add / edit column -->
   <dialog id="dlgColumn">
@@ -79,6 +89,19 @@
       <label>Mute words: News feed columns hide posts containing these (comma separated)
         <input name="muteWords" placeholder="e.g. crypto, astrology" />
       </label>
+      <fieldset id="aiSettings">
+        <legend>Ask AI</legend>
+        <label>Provider <select name="aiProvider"></select></label>
+        <label>API key
+          <input name="aiKey" type="password" autocomplete="off" placeholder="Paste to set or replace; leave empty to keep" />
+        </label>
+        <p class="hint" id="aiKeyHint"></p>
+        <label>Model (empty = default)
+          <input name="aiModel" list="aiModels" autocomplete="off" /><datalist id="aiModels"></datalist>
+        </label>
+        <p class="hint"><span id="aiStatus"></span> <button type="button" id="btnAiModels">Test key and list models</button>
+          <button type="button" id="btnForgetAiKey">Forget key</button></p>
+      </fieldset>
       <fieldset>
         <legend>X API (for X handles in News feed columns)</legend>
         <label>Bearer token (from the X Developer Console, Keys and tokens)
@@ -115,6 +138,9 @@
 
   <script src="sources.js"></script>
   <script src="news-filter.js"></script>
+  <script src="market.js"></script>
+  <script src="momentum.js"></script>
+  <script src="ai-view.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

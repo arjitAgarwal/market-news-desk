@@ -1,7 +1,13 @@
 # Market News Desk (Windows)
 
-All your market news in one filtered, de-duplicated **News feed**: Telegram channels, RSS feeds,
-Google News searches, Reddit, Bluesky, Mastodon and (optionally, paid) X accounts.
+Indian market news in four tabs (`Ctrl+1` to `Ctrl+4`):
+
+| Tab | What it shows |
+|---|---|
+| **News Feed** | Your own sources (Telegram, RSS, Google News, Reddit, Bluesky, Mastodon, paid X) merged, filtered and de-duplicated |
+| **Market News** | Market-wide news by topic (indices, FII/DII, results, economy, global, commodities, IPO) and a search for anything, from Google News |
+| **Gain & Loss News** | Split screen: news about stocks gaining (left) and falling (right) |
+| **Ask AI** | Questions answered by ChatGPT, Gemini or Claude, optionally with your latest headlines |
 
 ## Run it (ready-made build)
 1. Unzip `Market-News-Desk-win64.zip` anywhere (e.g. `C:\Apps\MarketNewsDesk`).
@@ -76,6 +82,24 @@ Each feed contributes at most its newest 50 items.
 The filter lives in `renderer/news-filter.js`: `classify(item) -> { keep, reason }`. Swap in an AI classifier later
 without touching anything else.
 
+## Gain & Loss News
+Reads your News Feed sources plus Google News searches, and sorts by what the **headline says** about shares ("surges", "upper circuit",
+"52-week high" / "slumps", "lower circuit", "down 5%", and Hindi equivalents). No prices are used. Headlines about only the Sensex, gold,
+profits and so on are left out; one naming both rising and falling stocks appears on both sides. The words are in `renderer/momentum.js`.
+
+## Ask AI setup
+**⚙ Settings → Ask AI**: choose a provider, paste its API key, and optionally a model (*Test key and list models* shows the choices).
+
+| Provider | Key from | Cost |
+|---|---|---|
+| Gemini (default) | aistudio.google.com | free tier on the default model, with daily limits |
+| ChatGPT | platform.openai.com | pay per use, separate from ChatGPT Plus |
+| Claude | platform.claude.com | pay per use, separate from Claude Pro |
+
+Keys are encrypted (Windows DPAPI) in `%APPDATA%\Market News Desk\ai-keys.bin` and never leave the main process except to their provider.
+With *Include my latest news* ticked, each question also sends up to 100 headlines.
+On supported Claude models, a question the model declines is retried automatically on another Claude model.
+
 ## Tips
 - Auto-refresh keeps your scroll position, so it never jumps while you're reading.
 - Keywords are **highlighted**, and new matching headlines raise a **Windows notification**.
@@ -94,11 +118,15 @@ npm run pack:win     # build dist\Market News Desk-win32-x64
 ## Project layout
 ```
 main.js               Main process: window, security, config, RSS / Telegram / X API fetching
+ai.js                 Ask AI: ChatGPT, Gemini and Claude, streaming
 preload.js            Safe bridge (window.api) between UI and main process
 default-config.json   Default sources and settings
 renderer/index.html   UI shell, dialogs
 renderer/styles.css   Dark trading-terminal theme
 renderer/sources.js   Source catalogue: name -> feed entry
 renderer/app.js       News feed, dialogs, settings
+renderer/market.js    Market News tab
+renderer/momentum.js  Gain & Loss News tab
+renderer/ai-view.js   Ask AI tab
 renderer/news-filter.js  News filter (news vs noise) + duplicate merging
 ```
