@@ -11,7 +11,8 @@
 
 ## Project notes
 - Electron app for Windows. Run with `npm install && npm start`; build with `npm run pack:win`.
-- New platforms (X, Telegram, YouTube…) are added in `renderer/sources.js`.
-- New column kinds (e.g. watchlist, alerts) are added to `COLUMN_TYPES` in `renderer/app.js`.
+- New news sources that have a feed (Telegram, Reddit, Bluesky…) are added in `renderer/sources.js`.
+- The app is four tabs. A new tab needs an entry in `TABS` (`renderer/app.js`), a button and a `<main>` in
+  `renderer/index.html`, and its own `renderer/<name>.js` exposing `init(el)` and `refresh()`.
 - Anything needing Node/network goes in `main.js` as an `ipcMain.handle` and is exposed via `preload.js`.
 - Keep the README's feature list up to date in the same PR as the feature.
