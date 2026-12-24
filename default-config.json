@@ -1,7 +1,8 @@
 {
   "migrations": [
     "news-feed-column",
-    "free-sources-v1"
+    "free-sources-v1",
+    "single-feed-v1"
   ],
   "autoRefreshSeconds": 180,
   "columnWidth": 380,
@@ -15,8 +16,10 @@
   ],
   "notifyOnKeyword": true,
   "muteWords": [],
-  "xMinIntervalSeconds": 60,
-  "xMonthlyBudgetUSD": 20,
+  "singleFeed": true,
+  "xMinIntervalSeconds": 3600,
+  "xPostsPerFetch": 5,
+  "xMonthlyBudgetUSD": 5,
   "columns": [
     {
       "id": "newsdesk",

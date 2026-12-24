@@ -53,6 +53,27 @@ function migrate(cfg) {
     done.add('free-sources-v1');
     changed = true;
   }
+  if (!done.has('single-feed-v1')) {
+    // One full-width News feed; other columns stay in the config, hidden
+    cfg.singleFeed = true;
+    // X accounts the user added as their own column join the feed too
+    const news = (cfg.columns || []).find((c) => c.type === 'news');
+    if (news) {
+      const listed = String(news.handle || '').toLowerCase().split(/[\s,]+/).map((h) => h.replace(/^@/, ''));
+      for (const col of cfg.columns) {
+        const h = String(col.handle || '').replace(/^@/, '');
+        if (col.source !== 'x' || !h || listed.includes(h.toLowerCase())) continue;
+        if (DEFAULT_CONFIG.columns.some((d) => d.source === 'x' && d.handle.toLowerCase() === h.toLowerCase())) continue;
+        news.handle = `@${h}, ${news.handle}`;
+        listed.push(h.toLowerCase());
+      }
+    }
+    // Low-spend X defaults, unless the user had chosen their own values
+    if (cfg.xMinIntervalSeconds === 60) cfg.xMinIntervalSeconds = DEFAULT_CONFIG.xMinIntervalSeconds;
+    if (cfg.xMonthlyBudgetUSD === 20) cfg.xMonthlyBudgetUSD = DEFAULT_CONFIG.xMonthlyBudgetUSD;
+    done.add('single-feed-v1');
+    changed = true;
+  }
   if (changed) cfg.migrations = [...done];
   return changed;
 }
@@ -83,6 +104,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       webviewTag: true,
+      backgroundThrottling: false, // keep refreshing on time when covered or minimised
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -184,7 +206,8 @@ const xCacheFile = () => userFile('x-cache.json');
 const xUsageFile = () => userFile('x-usage.json');
 
 let xCache = null; // { users: {handle: {id, username}}, timelines: {handle: {sinceId, lastFetch, posts}} }
-let xUsage = null; // { month: 'YYYY-MM', postReads, userReads }
+let xUsage = null; // { month: 'YYYY-MM', postReads, userReads, day: 'YYYY-MM-DD', dayUSD }
+let xReservedUSD = 0; // worst-case cost of requests in flight
 let xCacheTimer = null;
 const xBlockedUntil = {}; // endpoint -> ms timestamp (after HTTP 429)
 const xInflight = new Map();
@@ -206,14 +229,24 @@ function setXToken(token) {
 const monthKey = () => new Date().toISOString().slice(0, 7);
 function usage() {
   if (!xUsage) xUsage = readJson(xUsageFile(), {});
-  if (xUsage.month !== monthKey()) xUsage = { month: monthKey(), postReads: 0, userReads: 0 };
+  if (xUsage.month !== monthKey()) xUsage = { month: monthKey(), postReads: 0, userReads: 0, day: xUsage.day, dayUSD: xUsage.dayUSD };
+  const day = new Date().toLocaleDateString('en-CA'); // local date
+  if (xUsage.day !== day) { xUsage.day = day; xUsage.dayUSD = 0; }
   return xUsage;
 }
 const usageCost = (u) => u.postReads * X_PRICE.postRead + u.userReads * X_PRICE.userRead;
 function addUsage(kind, n) {
   const u = usage();
   u[kind] += n;
+  u.dayUSD += n * (kind === 'postReads' ? X_PRICE.postRead : X_PRICE.userRead);
   writeJson(xUsageFile(), u);
+}
+// Spread the monthly budget: each day gets 1/30 of it, released gradually through the
+// day so a busy morning cannot use it all. A never-fetched account may use the full day's share.
+function withinDailyShare(budget, cost, firstFetch) {
+  const now = new Date();
+  const elapsed = (now.getHours() * 60 + now.getMinutes()) / 1440;
+  return usage().dayUSD + xReservedUSD + cost <= (budget / 30) * (firstFetch ? 1 : elapsed) + 1e-9;
 }
 const usageReport = () => {
   const u = usage();
@@ -284,6 +317,12 @@ async function fetchXHandle(handle) {
       return { items: tl.posts, error: `Monthly X budget of $${budget} reached: X fetching paused (raise it in ⚙ Settings)` };
     }
 
+    // X accepts 5-100 per request and returns the newest ones; every returned post is billed
+    const perFetch = Math.min(100, Math.max(5, Math.round(Number(cfg.xPostsPerFetch)) || 5));
+    const maxCost = perFetch * X_PRICE.postRead + (c.users[key] ? 0 : X_PRICE.userRead);
+    if (budget > 0 && !withinDailyShare(budget, maxCost, !tl.lastFetch)) return { items: tl.posts };
+
+    xReservedUSD += maxCost;
     tl.lastFetch = Date.now(); // also on failure, so errors are retried at the normal pace
     try {
       let user = c.users[key];
@@ -294,7 +333,7 @@ async function fetchXHandle(handle) {
         user = c.users[key] = { id: r.data.id, username: r.data.username };
       }
       const r = await xGet('tweets', `/users/${user.id}/tweets`, {
-        max_results: tl.sinceId ? 100 : 10, // first run: a small backfill; later only new posts
+        max_results: perFetch,
         since_id: tl.sinceId || undefined,
         exclude: 'replies,retweets',
         'tweet.fields': 'created_at,note_tweet,entities',
@@ -311,6 +350,7 @@ async function fetchXHandle(handle) {
     } catch (err) {
       return { items: tl.posts, error: err.message, code: err.code };
     } finally {
+      xReservedUSD -= maxCost;
       saveCacheSoon();
     }
   })();
@@ -377,6 +417,9 @@ ipcMain.handle('rss:fetch', (_e, url) => fetchFeed(url));
 
 ipcMain.handle('news:fetch', async (_e, sources) => {
   const list = Array.isArray(sources) ? sources.slice(0, 60) : [];
+  // Longest-waiting X accounts go first, so a small budget is shared fairly
+  const waited = (s) => (s.kind === 'x' ? cache().timelines[String(s.id).toLowerCase()]?.lastFetch || 0 : 0);
+  list.sort((a, b) => waited(a) - waited(b));
   const results = await Promise.allSettled(list.map(fetchNewsSource));
   const items = [];
   const errors = [];

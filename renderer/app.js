@@ -9,6 +9,8 @@ const PARTITION = 'persist:newsdesk';
 let config = null;
 const instances = new Map(); // column id -> { el, impl }
 let refreshTimer = null;
+let nextRefreshAt = 0;
+let lastRefreshAt = 0;
 
 // Hide X's side navigation etc. so a profile fits nicely in a narrow column.
 // Selectors may change when X updates its site; harmless if they stop matching.
@@ -173,10 +175,13 @@ const COLUMN_TYPES = {
           seen = new Set([...shown.map((i) => i.id), ...(seen || [])].slice(0, 2000));
           view = { shown, hidden: hidden.slice(0, 150), errors: res.errors };
           draw();
+          lastRefreshAt = Date.now();
+          showRefreshTimes();
           ctx.meta(`${shown.length} news · ${hidden.length} filtered · ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`);
         } catch (err) {
-          feed.innerHTML = `<div class="error">Could not load news: ${esc(err.message || err)}</div>`;
-          ctx.meta('error');
+          // Keep the news already on screen if a later refresh fails
+          if (!view) feed.innerHTML = `<div class="error">Could not load news: ${esc(err.message || err)}</div>`;
+          ctx.meta('refresh failed');
         } finally {
           ctx.loading(false);
         }
@@ -213,6 +218,7 @@ const COLUMN_TYPES = {
           const div = document.createElement('div');
           div.className = 'item news-item' + (it.isNew ? ' new' : '') + (it.isHidden ? ' hidden-item' : '') +
             (!it.isHidden && reTest && reTest.test(it.text) ? ' match' : '');
+          div.dataset.id = it.id;
           div.innerHTML = itemHtml(it, re);
           div.title = it.link || '';
           div.onclick = () => it.link && window.api.openExternal(it.link);
@@ -224,7 +230,13 @@ const COLUMN_TYPES = {
           n.textContent = `Showing ${view.hidden.length} filtered-out posts (dimmed). Click 👁 to hide them.`;
           frag.prepend(n);
         }
+        // When scrolled down, keep the item being read in place as new ones arrive above it
+        const top = feed.scrollTop;
+        const anchor = top > 0 ? [...feed.children].find((n) => n.dataset.id && n.offsetTop + n.offsetHeight > top) : null;
+        const offset = anchor ? anchor.offsetTop - top : 0;
         feed.replaceChildren(frag);
+        const same = anchor && [...feed.children].find((n) => n.dataset.id === anchor.dataset.id);
+        feed.scrollTop = same ? same.offsetTop - offset : top;
       }
 
       refresh();
@@ -297,13 +309,21 @@ function moveColumn(col, dir) {
   $('#board').insertBefore(first, second);
 }
 
+// The one column shown in single-feed mode, or null when showing every column
+const singleFeedColumn = () => (config.singleFeed ? config.columns.find((c) => c.type === 'news') : null) || null;
+
 function render() {
   for (const { impl } of instances.values()) impl.destroy();
   instances.clear();
   const board = $('#board');
   board.innerHTML = '';
   document.documentElement.style.setProperty('--col-w', `${config.columnWidth || 420}px`);
-  config.columns.forEach((c, i) => board.appendChild(buildColumn(c, i)));
+  const single = singleFeedColumn();
+  board.classList.toggle('single', !!single);
+  (single ? [single] : config.columns).forEach((c, i) => board.appendChild(buildColumn(c, i)));
+  const btn = $('#btnLayout');
+  btn.style.display = config.columns.some((c) => c.type === 'news') ? '' : 'none';
+  btn.textContent = single ? '▥ Show all columns' : '▭ News feed only';
   scheduleRefresh();
 }
 
@@ -312,14 +332,30 @@ function refreshAll() {
   setStatus('Refreshed ' + new Date().toLocaleTimeString('en-IN'));
 }
 
-// Auto-refresh skips the column under the mouse so it never interrupts reading
+// Auto-refresh skips a page/RSS column under the mouse so it never interrupts reading.
+// News feeds always refresh: they keep the scroll position.
 function scheduleRefresh() {
   clearInterval(refreshTimer);
   const secs = Number(config.autoRefreshSeconds) || 0;
+  nextRefreshAt = secs > 0 ? Date.now() + secs * 1000 : 0;
+  showRefreshTimes();
   if (secs <= 0) return;
   refreshTimer = setInterval(() => {
-    for (const { el, impl } of instances.values()) if (!el.matches(':hover')) impl.refresh();
+    nextRefreshAt = Date.now() + secs * 1000;
+    showRefreshTimes();
+    for (const [id, { el, impl }] of instances) {
+      const isNews = config.columns.find((c) => c.id === id)?.type === 'news';
+      if (isNews || !el.matches(':hover')) impl.refresh();
+    }
   }, secs * 1000);
+}
+
+function showRefreshTimes() {
+  const t = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour12: false });
+  $('#refreshInfo').textContent = [
+    lastRefreshAt ? `Updated ${t(lastRefreshAt)}` : '',
+    nextRefreshAt ? `next ${t(nextRefreshAt)}` : 'auto-refresh off',
+  ].filter(Boolean).join(' · ');
 }
 
 // ---------- add / edit source dialog ----------
@@ -428,21 +464,40 @@ $('#formColumn').addEventListener('submit', (e) => {
   if (editing && editing.type === 'news' && !src.news) delete editing.filter;
   if (editing) Object.assign(editing, cols[0]);
   else cols.forEach((c, i) => config.columns.push({ id: 'c' + Date.now().toString(36) + i, ...c }));
+  if (!editing && !src.news) config.singleFeed = false; // otherwise the new column would be invisible
   save(); render();
   if (!editing) setTimeout(() => { $('#board').scrollLeft = $('#board').scrollWidth; }, 50);
 });
 
+// Select a value, adding an option for it if it is not one of the presets
+function selectValue(sel, value, label) {
+  if (![...sel.options].some((o) => o.value === String(value))) sel.add(new Option(label, value));
+  sel.value = String(value);
+}
+function showCustomRefresh() {
+  const custom = $('#selRefresh').value === 'custom';
+  $('#customRefreshRow').style.display = custom ? '' : 'none';
+  $('#formSettings').autoRefreshSeconds.disabled = !custom; // a hidden invalid value must not block Save
+}
+$('#selRefresh').addEventListener('change', showCustomRefresh);
+
 function openSettings() {
   const f = $('#formSettings');
-  f.autoRefreshSeconds.value = config.autoRefreshSeconds;
+  const secs = Number(config.autoRefreshSeconds) || 0;
+  const preset = [...f.refreshPreset.options].some((o) => o.value === String(secs));
+  f.refreshPreset.value = preset ? String(secs) : 'custom';
+  f.autoRefreshSeconds.value = secs || 60;
+  showCustomRefresh();
   f.columnWidth.value = config.columnWidth;
   f.zoom.value = config.zoom;
   f.keywords.value = (config.keywords || []).join(', ');
   f.notifyOnKeyword.checked = !!config.notifyOnKeyword;
   f.muteWords.value = (config.muteWords || []).join(', ');
   f.xToken.value = '';
-  f.xMinIntervalSeconds.value = config.xMinIntervalSeconds ?? 60;
-  f.xMonthlyBudgetUSD.value = config.xMonthlyBudgetUSD ?? 20;
+  const xSecs = config.xMinIntervalSeconds ?? 3600;
+  selectValue(f.xMinIntervalSeconds, xSecs, `${xSecs} seconds`);
+  f.xPostsPerFetch.value = config.xPostsPerFetch ?? 5;
+  f.xMonthlyBudgetUSD.value = config.xMonthlyBudgetUSD ?? 5;
   showXStatus();
   $('#dlgSettings').showModal();
 }
@@ -451,7 +506,7 @@ async function showXStatus() {
   const s = await window.api.xStatus();
   const u = s.usage;
   $('#xStatus').textContent = (s.hasToken ? '✔ Token saved (encrypted on this PC).' : '✖ No token saved yet.') +
-    ` This month (${u.month}, estimate): ${u.postReads.toLocaleString('en-IN')} post reads + ${u.userReads} account lookups ≈ $${u.costUSD.toFixed(2)}`;
+    ` This month (${u.month}, estimate): ${u.postReads.toLocaleString('en-IN')} post reads + ${u.userReads} account lookups ≈ $${u.costUSD.toFixed(2)}. Today ≈ $${(u.dayUSD || 0).toFixed(2)}`;
   $('#btnForgetToken').style.display = s.hasToken ? '' : 'none';
 }
 $('#btnForgetToken').onclick = async () => {
@@ -468,13 +523,16 @@ $('#dlgSettings').addEventListener('close', async () => {
   if (rv !== 'ok') return;
   const f = $('#formSettings');
   const widthChanged = Number(f.columnWidth.value) !== config.columnWidth;
-  config.autoRefreshSeconds = Math.max(0, Number(f.autoRefreshSeconds.value) || 0);
+  config.autoRefreshSeconds = f.refreshPreset.value === 'custom'
+    ? Math.max(15, Number(f.autoRefreshSeconds.value) || 60)
+    : Number(f.refreshPreset.value);
   config.columnWidth = Math.min(900, Math.max(280, Number(f.columnWidth.value) || 420));
   config.zoom = Math.min(1.5, Math.max(0.5, Number(f.zoom.value) || 1));
   config.keywords = f.keywords.value.split(',').map((s) => s.trim()).filter(Boolean);
   config.notifyOnKeyword = f.notifyOnKeyword.checked;
   config.muteWords = f.muteWords.value.split(',').map((s) => s.trim()).filter(Boolean);
-  config.xMinIntervalSeconds = Math.max(15, Number(f.xMinIntervalSeconds.value) || 60);
+  config.xMinIntervalSeconds = Math.max(15, Number(f.xMinIntervalSeconds.value) || 3600);
+  config.xPostsPerFetch = Math.min(100, Math.max(5, Math.round(Number(f.xPostsPerFetch.value)) || 5));
   config.xMonthlyBudgetUSD = Math.max(0, Number(f.xMonthlyBudgetUSD.value) || 0);
   await save();
   if (f.xToken.value.trim()) {
@@ -489,6 +547,7 @@ $('#dlgSettings').addEventListener('close', async () => {
 
 // ---------- top bar ----------
 $('#btnRefreshAll').onclick = refreshAll;
+$('#btnLayout').onclick = () => { config.singleFeed = !singleFeedColumn(); save(); render(); };
 $('#btnAdd').onclick = () => openColumnDialog();
 $('#btnSettings').onclick = openSettings;
 window.addEventListener('keydown', (e) => {

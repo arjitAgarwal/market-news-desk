@@ -48,6 +48,11 @@ button.danger { color: #ef5350; margin-right: auto; }
 .column.is-loading .loading { display: block; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
+/* Single News feed: one full-width column */
+.board.single .column { flex: 1 1 auto; width: auto; }
+.board.single .col-head [data-a="left"], .board.single .col-head [data-a="right"],
+.board.single .col-head [data-a="remove"] { display: none !important; }
+
 /* RSS columns */
 .feed { position: absolute; inset: 0; overflow-y: auto; }
 .item { padding: 9px 11px; border-bottom: 1px solid var(--border); cursor: pointer; }

@@ -16,6 +16,7 @@ plus a filtered **News Desk** column (free Telegram + RSS sources, optional X AP
 |---|---|
 | ⟳ Refresh all / `Ctrl+R` | Reload every column |
 | ＋ Add source | Pick a **Source** and type the **channel / handle** (see below) |
+| ▥ Show all columns / ▭ News feed only | Switch between the single full-width News feed (default) and every column |
 | ⚙ Settings | Auto-refresh interval, column width, zoom, keywords |
 | ◀ ▶ | Reorder columns |
 | ⌂ | Go back to the source's home page after clicking around |
@@ -77,16 +78,17 @@ Each feed contributes at most its newest 50 items.
 1. Create an app at the X Developer Console (developer.x.com), buy pay-per-use credits, copy the app's **Bearer token**.
 2. Paste it in **⚙ Settings → X API**. It is stored encrypted (Windows DPAPI) in `%APPDATA%\Market News Desk\x-token.bin`
    and never leaves the main process.
-3. Cost controls: only posts newer than the last one are fetched (first fetch: 10 per account); replies and reposts are skipped;
-   each account is fetched at most every *N* seconds (default 60); fetched posts are cached in `x-cache.json`, so
-   restarts cost nothing; X fetching pauses when the **monthly budget** (default $20) is reached. Settings shows this
+3. Cost controls: only posts newer than the last one are fetched (newest 5 per check by default, older ones in between are skipped); replies and reposts are skipped;
+   each account is fetched at most every *N* seconds (default 1 hour); fetched posts are cached in `x-cache.json`, so
+   restarts cost nothing; X fetching pauses when the **monthly budget** (default $5) is reached.
+   Each day gets 1/30 of the budget (about 33 posts at $5), released gradually and shared between accounts. Settings shows this
    month's estimated spend. Prices are estimates; check X's rate card.
 
 The filter lives in `renderer/news-filter.js`: `classify(item) -> { keep, reason }`. Swap in an AI classifier later
 without touching anything else.
 
 ## Tips
-- Auto-refresh **skips the column under your mouse**, so it never jumps while you're reading.
+- Auto-refresh **skips a web page or RSS column under your mouse**. The News feed always refreshes and keeps your scroll position.
 - Keywords are **highlighted** in RSS columns, and new matching headlines raise a **Windows notification**.
 - Links open in your default browser.
 - Settings and columns are saved to `%APPDATA%\Market News Desk\config.json`.
