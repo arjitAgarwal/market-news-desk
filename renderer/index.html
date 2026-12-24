@@ -13,27 +13,48 @@
     <div class="clock" id="clock" title="India Standard Time">--:--:-- IST</div>
     <div class="spacer"></div>
     <span class="status" id="status"></span>
-    <button id="btnRefreshAll" title="Reload every column (Ctrl+R)">⟳ Refresh all</button>
-    <button id="btnAdd" title="Add a source (X, Telegram, YouTube, Reddit, RSS…)">＋ Add source</button>
+    <span class="status" id="refreshInfo"></span>
+    <button id="btnRefreshAll" title="Refresh now (Ctrl+R)">⟳ Refresh</button>
+    <button id="btnAdd" title="Add a source to the News feed (Telegram, RSS, Google News, Reddit, X…)">＋ Add source</button>
     <button id="btnSettings" title="Settings">⚙ Settings</button>
   </header>
 
+  <nav id="tabs" class="tabs">
+    <button data-tab="feed" class="on" title="Ctrl+1">News Feed</button>
+    <button data-tab="market" title="Ctrl+2">Market News</button>
+    <button data-tab="momentum" title="Ctrl+3">Gain &amp; Loss News</button>
+    <button data-tab="ai" title="Ctrl+4">Ask AI</button>
+  </nav>
+
   <main id="board" class="board"></main>
+  <main id="viewMarket" class="board" hidden></main>
+  <main id="viewMomentum" class="board" hidden></main>
+  <main id="viewAI" class="board" hidden></main>
 
   <!-- Add / edit column -->
   <dialog id="dlgColumn">
     <form method="dialog" id="formColumn">
       <h3 id="dlgColumnTitle">Add source</h3>
-      <label>Source
+      <label class="add-only">Source
         <select name="source" id="selSource"></select>
       </label>
       <label><span id="handleLabel">Channel / handle</span>
         <input name="handle" id="inpHandle" autocomplete="off" />
       </label>
-      <p class="hint" id="multiHint">Add several at once by separating them with commas, e.g. <code>FirstSquawk, ReutersBiz, DeItaone</code>. You can also paste a full link and the source is detected automatically.</p>
-      <label>Column title <input name="title" id="inpTitle" placeholder="Auto" /></label>
-      <label>Accent colour <input name="color" type="color" value="#26a69a" /></label>
-      <div class="preview"><span class="pv-label">Opens:</span> <span id="urlPreview">—</span></div>
+      <p class="hint" id="multiHint">Add several at once by separating them with commas. You can also paste a link: the source is detected automatically.</p>
+      <p class="hint add-only">Its news joins your News feed. X accounts need a paid X API token (⚙ Settings); everything else is free.</p>
+      <p class="hint edit-only">Sources are separated by commas; delete one to remove it. <code>@name</code> = X, <code>tg:channel</code> = Telegram,
+        <code>r/name</code> = Reddit, any feed link = RSS.</p>
+      <label class="edit-only">Filter
+        <select name="filter">
+          <option value="news">News only: hides promos, chit-chat and duplicates</option>
+          <option value="keywords">Only posts with my keywords (⚙ Settings)</option>
+          <option value="all">Everything (only merges duplicates)</option>
+        </select>
+      </label>
+      <label class="edit-only">Title <input name="title" id="inpTitle" placeholder="Auto" /></label>
+      <label class="edit-only">Accent colour <input name="color" type="color" value="#26a69a" /></label>
+      <div class="preview"><span class="pv-label" id="pvLabel">Reads:</span> <span id="urlPreview">—</span></div>
       <p class="error-text" id="colError"></p>
       <menu>
         <button value="cancel" formnovalidate>Cancel</button>
@@ -46,19 +67,67 @@
   <dialog id="dlgSettings">
     <form method="dialog" id="formSettings">
       <h3>Settings</h3>
-      <label>Auto-refresh every (seconds, 0 = off)
-        <input name="autoRefreshSeconds" type="number" min="0" step="10" />
+      <label>Auto-refresh news every
+        <select name="refreshPreset" id="selRefresh">
+          <option value="30">30 seconds</option>
+          <option value="60">1 minute</option>
+          <option value="180">3 minutes</option>
+          <option value="300">5 minutes</option>
+          <option value="600">10 minutes</option>
+          <option value="1800">30 minutes</option>
+          <option value="custom">Custom…</option>
+          <option value="0">Off</option>
+        </select>
       </label>
-      <label>Column width (px)
-        <input name="columnWidth" type="number" min="280" max="900" step="10" />
-      </label>
-      <label>Page zoom (0.5 – 1.5)
-        <input name="zoom" type="number" min="0.5" max="1.5" step="0.05" />
+      <label id="customRefreshRow">Custom interval (seconds, minimum 15)
+        <input name="autoRefreshSeconds" type="number" min="15" step="1" />
       </label>
       <label>Highlight / alert keywords (comma separated)
         <input name="keywords" placeholder="RBI, Nifty, Fed" />
       </label>
-      <label class="row"><input name="notifyOnKeyword" type="checkbox" /> Desktop notification when an RSS headline matches a keyword</label>
+      <label class="row"><input name="notifyOnKeyword" type="checkbox" /> Desktop notification when a new headline (RSS or News feed) matches a keyword</label>
+      <label>Mute words: News feed columns hide posts containing these (comma separated)
+        <input name="muteWords" placeholder="e.g. crypto, astrology" />
+      </label>
+      <fieldset id="aiSettings">
+        <legend>Ask AI</legend>
+        <label>Provider <select name="aiProvider"></select></label>
+        <label>API key
+          <input name="aiKey" type="password" autocomplete="off" placeholder="Paste to set or replace; leave empty to keep" />
+        </label>
+        <p class="hint" id="aiKeyHint"></p>
+        <label>Model (empty = default)
+          <input name="aiModel" list="aiModels" autocomplete="off" /><datalist id="aiModels"></datalist>
+        </label>
+        <p class="hint"><span id="aiStatus"></span> <button type="button" id="btnAiModels">Test key and list models</button>
+          <button type="button" id="btnForgetAiKey">Forget key</button></p>
+      </fieldset>
+      <fieldset>
+        <legend>X API (for X handles in News feed columns)</legend>
+        <label>Bearer token (from the X Developer Console, Keys and tokens)
+          <input name="xToken" type="password" autocomplete="off" placeholder="Paste to set or replace; leave empty to keep" />
+        </label>
+        <p class="hint" id="xStatus"></p>
+        <label>Check each X account at most every
+          <select name="xMinIntervalSeconds">
+            <option value="60">1 minute</option>
+            <option value="300">5 minutes</option>
+            <option value="900">15 minutes</option>
+            <option value="1800">30 minutes</option>
+            <option value="3600">1 hour</option>
+            <option value="7200">2 hours</option>
+            <option value="14400">4 hours</option>
+          </select>
+        </label>
+        <label>Newest posts to buy per check (5–100; older ones in between are skipped)
+          <input name="xPostsPerFetch" type="number" min="5" max="100" step="1" />
+        </label>
+        <label>Monthly X budget in USD (spread over 30 days; 0 = no limit)
+          <input name="xMonthlyBudgetUSD" type="number" min="0" step="1" />
+        </label>
+        <p class="hint">X charges about $0.005 per post fetched (Dec 2026 estimate). Only new posts are fetched, replies and reposts are skipped,
+          and fetched posts are cached on disk, so restarts cost nothing. <button type="button" id="btnForgetToken">Forget token</button></p>
+      </fieldset>
       <menu>
         <button value="reset" id="btnReset" formnovalidate class="danger">Reset to defaults</button>
         <button value="cancel" formnovalidate>Cancel</button>
@@ -68,6 +137,10 @@
   </dialog>
 
   <script src="sources.js"></script>
+  <script src="news-filter.js"></script>
+  <script src="market.js"></script>
+  <script src="momentum.js"></script>
+  <script src="ai-view.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
