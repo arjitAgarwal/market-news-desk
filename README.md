@@ -108,7 +108,7 @@ On supported Claude models, a question the model declines is retried automatical
   saves the old layout next to it as `config.before-feed-only.json`.
 
 ## Run from source / develop
-Needs Node.js 20+.
+Needs Node.js 22.12+.
 ```
 npm install
 npm start            # run
