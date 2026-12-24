@@ -1,11 +1,10 @@
 // Market News Desk - main process
-const { app, BrowserWindow, ipcMain, shell, session, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { XMLParser } = require('fast-xml-parser');
 
 const DEFAULT_CONFIG = require('./default-config.json');
-const PARTITION = 'persist:newsdesk'; // shared, persistent session: log in to X once
 // Plain Chrome user agent (some sites serve degraded pages to "Electron" UAs)
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -54,8 +53,7 @@ function migrate(cfg) {
     changed = true;
   }
   if (!done.has('single-feed-v1')) {
-    // One full-width News feed; other columns stay in the config, hidden
-    cfg.singleFeed = true;
+    const OLD_X_COLUMNS = ['redboxindia', 'cnbc_awaaz', 'reutersbiz', 'moneycontrolcom', 'firstsquawk'];
     // X accounts the user added as their own column join the feed too
     const news = (cfg.columns || []).find((c) => c.type === 'news');
     if (news) {
@@ -63,7 +61,7 @@ function migrate(cfg) {
       for (const col of cfg.columns) {
         const h = String(col.handle || '').replace(/^@/, '');
         if (col.source !== 'x' || !h || listed.includes(h.toLowerCase())) continue;
-        if (DEFAULT_CONFIG.columns.some((d) => d.source === 'x' && d.handle.toLowerCase() === h.toLowerCase())) continue;
+        if (OLD_X_COLUMNS.includes(h.toLowerCase())) continue; // default columns, not the user's choice
         news.handle = `@${h}, ${news.handle}`;
         listed.push(h.toLowerCase());
       }
@@ -72,6 +70,24 @@ function migrate(cfg) {
     if (cfg.xMinIntervalSeconds === 60) cfg.xMinIntervalSeconds = DEFAULT_CONFIG.xMinIntervalSeconds;
     if (cfg.xMonthlyBudgetUSD === 20) cfg.xMonthlyBudgetUSD = DEFAULT_CONFIG.xMonthlyBudgetUSD;
     done.add('single-feed-v1');
+    changed = true;
+  }
+  if (!done.has('feed-only-v1')) {
+    // The app is now just the News feed. Keep a copy of the old layout, move readable
+    // columns (RSS, Telegram, extra feeds) into the feed, and drop the other panels.
+    try { fs.copyFileSync(configPath(), userFile('config.before-feed-only.json')); } catch {}
+    const cols = cfg.columns || [];
+    const news = cols.find((c) => c.type === 'news') || { ...DEFAULT_CONFIG.columns[0] };
+    const add = (h) => { if (h && !news.handle.includes(h)) news.handle += `, ${h}`; };
+    for (const c of cols) {
+      if (c === news) continue;
+      if (c.type === 'news') String(c.handle || '').split(/[\s,]+/).forEach(add);
+      else if (c.type === 'rss') add(c.url);
+      else if (c.source === 'telegram') add(`tg:${String(c.handle).replace(/^@/, '')}`);
+    }
+    cfg.columns = [news];
+    for (const k of ['singleFeed', 'columnWidth', 'zoom']) delete cfg[k];
+    done.add('feed-only-v1');
     changed = true;
   }
   if (changed) cfg.migrations = [...done];
@@ -103,31 +119,11 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      webviewTag: true,
       backgroundThrottling: false, // keep refreshing on time when covered or minimised
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
-
-// Security + link handling for every embedded page
-app.on('web-contents-created', (_e, contents) => {
-  // Lock down <webview> tags created by the renderer
-  contents.on('will-attach-webview', (event, webPreferences, params) => {
-    delete webPreferences.preload;
-    webPreferences.nodeIntegration = false;
-    webPreferences.contextIsolation = true;
-    if (!/^https:\/\//i.test(params.src || '')) event.preventDefault();
-  });
-
-  if (contents.getType() === 'webview') {
-    // Links that try to open a new window go to the user's default browser
-    contents.setWindowOpenHandler(({ url }) => {
-      if (isHttp(url)) shell.openExternal(url);
-      return { action: 'deny' };
-    });
-  }
-});
 
 // ---------- text helpers ----------
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
@@ -150,7 +146,7 @@ async function fetchFeed(url) {
   let items = doc?.rss?.channel?.item;
   if (items) {
     items = [].concat(items).map((it) => ({
-      title: stripHtml(it.title),
+      title: stripHtml(it.title) || stripHtml(it.description).slice(0, 280), // Bluesky / Mastodon posts have no title
       link: text(it.link),
       date: text(it.pubDate) || text(it['dc:date']),
       summary: stripHtml(it.description).slice(0, 280),
@@ -162,7 +158,7 @@ async function fetchFeed(url) {
       const links = [].concat(en.link || []);
       const alt = links.find((l) => !l['@_rel'] || l['@_rel'] === 'alternate') || links[0] || {};
       return {
-        title: stripHtml(en.title),
+        title: stripHtml(en.title) || stripHtml(en.summary || en.content).slice(0, 280),
         link: alt['@_href'] || '',
         date: text(en.updated) || text(en.published),
         summary: stripHtml(en.summary || en.content).slice(0, 280),
@@ -413,7 +409,6 @@ ipcMain.handle('config:reset', () => {
 ipcMain.handle('open:external', (_e, url) => {
   if (isHttp(url)) shell.openExternal(url);
 });
-ipcMain.handle('rss:fetch', (_e, url) => fetchFeed(url));
 
 ipcMain.handle('news:fetch', async (_e, sources) => {
   const list = Array.isArray(sources) ? sources.slice(0, 60) : [];
@@ -430,8 +425,7 @@ ipcMain.handle('news:fetch', async (_e, sources) => {
     if (r.reason?.code === 'no-token') { noToken = true; return; }
     errors.push({ source: list[i].label || list[i].id, message: r.reason?.message || String(r.reason) });
   });
-  if (noToken) errors.unshift({ source: 'X', message: 'X handles need an X API Bearer token: add it in ⚙ Settings → X API' });
-  return { items, errors, usage: usageReport() };
+  return { items, errors, noToken, usage: usageReport() };
 });
 
 ipcMain.handle('x:status', () => ({
@@ -447,7 +441,6 @@ ipcMain.handle('x:setToken', (_e, token) => {
 
 // ---------- App lifecycle ----------
 app.whenReady().then(() => {
-  session.fromPartition(PARTITION).setUserAgent(CHROME_UA);
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

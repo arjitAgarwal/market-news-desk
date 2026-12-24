@@ -14,9 +14,8 @@
     <div class="spacer"></div>
     <span class="status" id="status"></span>
     <span class="status" id="refreshInfo"></span>
-    <button id="btnLayout" title="Switch between the single News feed and all columns"></button>
-    <button id="btnRefreshAll" title="Reload every column (Ctrl+R)">⟳ Refresh all</button>
-    <button id="btnAdd" title="Add a source (X, Telegram, YouTube, Reddit, RSS…)">＋ Add source</button>
+    <button id="btnRefreshAll" title="Refresh now (Ctrl+R)">⟳ Refresh</button>
+    <button id="btnAdd" title="Add a source to the News feed (Telegram, RSS, Google News, Reddit, X…)">＋ Add source</button>
     <button id="btnSettings" title="Settings">⚙ Settings</button>
   </header>
 
@@ -26,27 +25,26 @@
   <dialog id="dlgColumn">
     <form method="dialog" id="formColumn">
       <h3 id="dlgColumnTitle">Add source</h3>
-      <label>Source
+      <label class="add-only">Source
         <select name="source" id="selSource"></select>
       </label>
       <label><span id="handleLabel">Channel / handle</span>
         <input name="handle" id="inpHandle" autocomplete="off" />
       </label>
-      <p class="hint" id="multiHint">Add several at once by separating them with commas, e.g. <code>FirstSquawk, ReutersBiz, DeItaone</code>. You can also paste a full link and the source is detected automatically.</p>
-      <p class="hint" id="newsHint" style="display:none">One column that merges every source into a single timeline and keeps only the news.
-        Separate sources with commas: <code>@FirstSquawk</code> = X account (needs an X API token, see ⚙ Settings; costs per post read),
-        <code>tg:channel</code> = public Telegram channel (free), <code>r/IndianStreetBets</code> = Reddit, any feed link = RSS (free).
-        Pasting x.com / t.me links works too.</p>
-      <label id="filterRow" style="display:none">Filter
+      <p class="hint" id="multiHint">Add several at once by separating them with commas. You can also paste a link: the source is detected automatically.</p>
+      <p class="hint add-only">Its news joins your News feed. X accounts need a paid X API token (⚙ Settings); everything else is free.</p>
+      <p class="hint edit-only">Sources are separated by commas; delete one to remove it. <code>@name</code> = X, <code>tg:channel</code> = Telegram,
+        <code>r/name</code> = Reddit, any feed link = RSS.</p>
+      <label class="edit-only">Filter
         <select name="filter">
           <option value="news">News only: hides promos, chit-chat and duplicates</option>
           <option value="keywords">Only posts with my keywords (⚙ Settings)</option>
           <option value="all">Everything (only merges duplicates)</option>
         </select>
       </label>
-      <label>Column title <input name="title" id="inpTitle" placeholder="Auto" /></label>
-      <label>Accent colour <input name="color" type="color" value="#26a69a" /></label>
-      <div class="preview"><span class="pv-label" id="pvLabel">Opens:</span> <span id="urlPreview">—</span></div>
+      <label class="edit-only">Title <input name="title" id="inpTitle" placeholder="Auto" /></label>
+      <label class="edit-only">Accent colour <input name="color" type="color" value="#26a69a" /></label>
+      <div class="preview"><span class="pv-label" id="pvLabel">Reads:</span> <span id="urlPreview">—</span></div>
       <p class="error-text" id="colError"></p>
       <menu>
         <button value="cancel" formnovalidate>Cancel</button>
@@ -73,12 +71,6 @@
       </label>
       <label id="customRefreshRow">Custom interval (seconds, minimum 15)
         <input name="autoRefreshSeconds" type="number" min="15" step="1" />
-      </label>
-      <label>Column width (px)
-        <input name="columnWidth" type="number" min="280" max="900" step="10" />
-      </label>
-      <label>Page zoom (0.5 – 1.5)
-        <input name="zoom" type="number" min="0.5" max="1.5" step="0.05" />
       </label>
       <label>Highlight / alert keywords (comma separated)
         <input name="keywords" placeholder="RBI, Nifty, Fed" />

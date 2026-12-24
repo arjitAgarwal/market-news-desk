@@ -5,32 +5,15 @@
 // writing one new entry: { create(col, body, ctx) -> { refresh(), destroy() } }.
 // ----------------------------------------------------------------------------
 
-const PARTITION = 'persist:newsdesk';
 let config = null;
 const instances = new Map(); // column id -> { el, impl }
 let refreshTimer = null;
 let nextRefreshAt = 0;
 let lastRefreshAt = 0;
 
-// Hide X's side navigation etc. so a profile fits nicely in a narrow column.
-// Selectors may change when X updates its site; harmless if they stop matching.
-const X_COMPACT_CSS = `
-  header[role="banner"], [data-testid="sidebarColumn"], [data-testid="BottomBar"],
-  [data-testid="DMDrawer"], [aria-label="Sign up"] { display: none !important; }
-  main[role="main"] { align-items: stretch !important; }
-  [data-testid="primaryColumn"] { max-width: 100% !important; border: 0 !important; }
-`;
-
 // ---------- helpers ----------
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const cleanUrl = (u) => {
-  try {
-    const url = new URL(u.trim());
-    if (/(^|\.)(x|twitter)\.com$/i.test(url.hostname)) { url.search = ''; url.hostname = 'x.com'; }
-    return url.toString();
-  } catch { return u.trim(); }
-};
 const kwRegex = () => {
   const kws = (config.keywords || []).map((k) => k.trim()).filter(Boolean);
   if (!kws.length) return null;
@@ -49,87 +32,6 @@ const save = () => window.api.saveConfig(config);
 
 // ---------- column types ----------
 const COLUMN_TYPES = {
-  // Any web page: X profiles, TradingView News Flow, news sites...
-  web: {
-    create(col, body, ctx) {
-      const wv = document.createElement('webview');
-      wv.setAttribute('partition', PARTITION);
-      wv.setAttribute('src', col.url);
-      wv.setAttribute('allowpopups', '');
-      body.appendChild(wv);
-
-      let failed = false;
-      wv.addEventListener('did-start-loading', () => { failed = false; ctx.loading(true); });
-      wv.addEventListener('did-stop-loading', () => {
-        ctx.loading(false);
-        if (!failed) ctx.meta(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }));
-      });
-      wv.addEventListener('dom-ready', () => {
-        wv.setZoomFactor(Number(config.zoom) || 1);
-        if (/x\.com|twitter\.com/i.test(wv.getURL())) wv.insertCSS(X_COMPACT_CSS);
-      });
-      wv.addEventListener('did-fail-load', (e) => {
-        if (e.errorCode === -3 || !e.isMainFrame) return; // -3 = aborted (normal on reload)
-        failed = true; ctx.meta('⚠ offline');
-      });
-
-      return {
-        refresh: () => { try { wv.reload(); } catch {} },
-        home: () => { try { wv.loadURL(col.url); } catch {} },
-        currentUrl: () => { try { return wv.getURL(); } catch { return col.url; } },
-        applyZoom: () => { try { wv.setZoomFactor(Number(config.zoom) || 1); } catch {} },
-        destroy: () => wv.remove(),
-      };
-    },
-  },
-
-  // Native RSS / Atom headlines with keyword highlighting + notifications
-  rss: {
-    create(col, body, ctx) {
-      const feed = document.createElement('div');
-      feed.className = 'feed';
-      body.appendChild(feed);
-      let seen = null; // links already shown
-
-      async function refresh() {
-        ctx.loading(true);
-        try {
-          const items = await window.api.fetchRss(col.url);
-          const re = kwRegex();
-          const firstLoad = seen === null;
-          const nextSeen = new Set();
-          feed.innerHTML = '';
-          for (const it of items.slice(0, 100)) {
-            const key = it.link || it.title;
-            nextSeen.add(key);
-            const isNew = !firstLoad && !seen.has(key);
-            const isMatch = re ? new RegExp(re.source, 'i').test(it.title) : false;
-            const div = document.createElement('div');
-            div.className = 'item' + (isNew ? ' new' : '') + (isMatch ? ' match' : '');
-            div.innerHTML = `<div class="t">${highlight(it.title, re)}</div>` +
-              (it.summary ? `<div class="s">${highlight(it.summary, re)}</div>` : '') +
-              `<div class="d">${esc(timeAgo(it.date))}</div>`;
-            div.title = it.link;
-            div.onclick = () => it.link && window.api.openExternal(it.link);
-            feed.appendChild(div);
-            if (isNew && isMatch && config.notifyOnKeyword) {
-              new Notification(col.title, { body: it.title }).onclick = () => it.link && window.api.openExternal(it.link);
-            }
-          }
-          seen = nextSeen;
-          ctx.meta(`${items.length} items · ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
-        } catch (err) {
-          feed.innerHTML = `<div class="error">Could not load feed: ${esc(err.message || err)}</div>`;
-          ctx.meta('error');
-        } finally {
-          ctx.loading(false);
-        }
-      }
-      refresh();
-      return { refresh, home: refresh, currentUrl: () => col.url, applyZoom() {}, destroy: () => feed.remove() };
-    },
-  },
-
   // Merged + filtered news from X (official API), Telegram channels and RSS feeds
   news: {
     buttons: [{ a: 'hidden', label: '👁', title: 'Show / hide posts the filter removed' }],
@@ -177,7 +79,7 @@ const COLUMN_TYPES = {
           draw();
           lastRefreshAt = Date.now();
           showRefreshTimes();
-          ctx.meta(`${shown.length} news · ${hidden.length} filtered · ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`);
+          ctx.meta(`${shown.length} news · ${hidden.length} filtered${res.noToken ? ' · X off (no token)' : ''} · ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`);
         } catch (err) {
           // Keep the news already on screen if a later refresh fails
           if (!view) feed.innerHTML = `<div class="error">Could not load news: ${esc(err.message || err)}</div>`;
@@ -242,9 +144,6 @@ const COLUMN_TYPES = {
       refresh();
       return {
         refresh,
-        home: () => { feed.scrollTop = 0; },
-        currentUrl: () => view?.shown[0]?.link || '',
-        applyZoom() {},
         destroy: () => feed.remove(),
         actions: { hidden: () => { showHidden = !showHidden; draw(); } },
       };
@@ -254,7 +153,7 @@ const COLUMN_TYPES = {
 
 // ---------- board rendering ----------
 function buildColumn(col, index) {
-  const type = COLUMN_TYPES[col.type] || COLUMN_TYPES.web;
+  const type = COLUMN_TYPES[col.type] || COLUMN_TYPES.news;
   const el = document.createElement('section');
   el.className = 'column';
   el.style.setProperty('--c', col.color || '#2962ff');
@@ -265,14 +164,9 @@ function buildColumn(col, index) {
       <span class="badge">${esc(window.sourceById(col.source).badge)}</span>
       <div class="col-title" title="${esc(col.type === 'news' ? col.handle : col.url)}">${esc(col.title)}</div>
       <span class="col-meta"></span>
-      <button data-a="left" title="Move left">◀</button>
-      <button data-a="right" title="Move right">▶</button>
       ${extra}
-      <button data-a="home" title="Back to source home">⌂</button>
       <button data-a="refresh" title="Reload">⟳</button>
-      <button data-a="open" title="Open in browser">↗</button>
-      <button data-a="edit" title="Edit">✎</button>
-      <button data-a="remove" title="Remove">✕</button>
+      <button data-a="edit" title="Edit or remove sources">✎</button>
     </div>
     <div class="col-body"></div>`;
   const body = el.querySelector('.col-body');
@@ -287,43 +181,19 @@ function buildColumn(col, index) {
     const a = e.target.dataset?.a; if (!a) return;
     if (impl.actions?.[a]) impl.actions[a]();
     else if (a === 'refresh') impl.refresh();
-    else if (a === 'home') impl.home();
-    else if (a === 'open') { const u = impl.currentUrl(); if (u) window.api.openExternal(u); }
     else if (a === 'edit') openColumnDialog(col);
-    else if (a === 'remove') { if (confirm(`Remove "${col.title}"?`)) { config.columns.splice(config.columns.indexOf(col), 1); save(); render(); } }
-    else if (a === 'left' || a === 'right') moveColumn(col, a === 'left' ? -1 : 1);
   });
 
   instances.set(col.id, { el, impl });
   return el;
 }
 
-function moveColumn(col, dir) {
-  const i = config.columns.indexOf(col), j = i + dir;
-  if (j < 0 || j >= config.columns.length) return;
-  [config.columns[i], config.columns[j]] = [config.columns[j], config.columns[i]];
-  save();
-  // Swap just the two columns in the DOM (the moved page reloads; others stay put)
-  const first = instances.get(config.columns[Math.min(i, j)].id).el;
-  const second = instances.get(config.columns[Math.max(i, j)].id).el;
-  $('#board').insertBefore(first, second);
-}
-
-// The one column shown in single-feed mode, or null when showing every column
-const singleFeedColumn = () => (config.singleFeed ? config.columns.find((c) => c.type === 'news') : null) || null;
-
 function render() {
   for (const { impl } of instances.values()) impl.destroy();
   instances.clear();
   const board = $('#board');
   board.innerHTML = '';
-  document.documentElement.style.setProperty('--col-w', `${config.columnWidth || 420}px`);
-  const single = singleFeedColumn();
-  board.classList.toggle('single', !!single);
-  (single ? [single] : config.columns).forEach((c, i) => board.appendChild(buildColumn(c, i)));
-  const btn = $('#btnLayout');
-  btn.style.display = config.columns.some((c) => c.type === 'news') ? '' : 'none';
-  btn.textContent = single ? '▥ Show all columns' : '▭ News feed only';
+  config.columns.forEach((c, i) => board.appendChild(buildColumn(c, i)));
   scheduleRefresh();
 }
 
@@ -332,8 +202,7 @@ function refreshAll() {
   setStatus('Refreshed ' + new Date().toLocaleTimeString('en-IN'));
 }
 
-// Auto-refresh skips a page/RSS column under the mouse so it never interrupts reading.
-// News feeds always refresh: they keep the scroll position.
+// The feed keeps its scroll position, so refreshing never interrupts reading
 function scheduleRefresh() {
   clearInterval(refreshTimer);
   const secs = Number(config.autoRefreshSeconds) || 0;
@@ -343,10 +212,7 @@ function scheduleRefresh() {
   refreshTimer = setInterval(() => {
     nextRefreshAt = Date.now() + secs * 1000;
     showRefreshTimes();
-    for (const [id, { el, impl }] of instances) {
-      const isNews = config.columns.find((c) => c.id === id)?.type === 'news';
-      if (isNews || !el.matches(':hover')) impl.refresh();
-    }
+    for (const { impl } of instances.values()) impl.refresh();
   }, secs * 1000);
 }
 
@@ -358,115 +224,123 @@ function showRefreshTimes() {
   ].filter(Boolean).join(' · ');
 }
 
-// ---------- add / edit source dialog ----------
-let editing = null;
-let titleTouched = false;
+// ---------- add source (into the feed) / edit feed dialog ----------
+let editing = null; // the feed column when editing its whole list; null when adding a source
 const fCol = () => $('#formColumn');
+const feedColumn = () => config.columns.find((c) => c.type === 'news');
+const sourceKey = (s) => `${s.kind}:${s.kind === 'rss' ? s.id : s.id.toLowerCase()}`;
 
-(function fillSourceSelect() {
-  const sel = $('#selSource');
-  for (const s of window.SOURCES) {
-    const o = document.createElement('option');
-    o.value = s.id; o.textContent = `${s.badge}  ${s.label}`;
-    sel.appendChild(o);
-  }
-})();
+for (const s of window.SOURCES) {
+  if (!s.news) $('#selSource').add(new Option(`${s.badge}  ${s.label}`, s.id));
+}
 
-const handlesFromInput = () => {
-  const src = window.sourceById(fCol().source.value);
-  const raw = fCol().handle.value;
-  // URLs, feed links and search phrases are single entries; handles may be comma-separated.
-  // A news feed is one column whose list of sources is the whole input.
-  if (src.news) return raw.trim() ? [raw.trim()] : [];
-  if (['rss', 'website', 'googlenews'].includes(src.id) || /^https?:/i.test(raw.trim())) return [raw.trim()];
-  return raw.split(',').map((h) => h.trim()).filter(Boolean);
-};
+const currentSource = () => (editing ? window.sourceById('news') : window.sourceById(fCol().source.value));
+
+// What the input adds to the feed: { entries: text for the list, parsed: sources }
+function readInput() {
+  const src = currentSource();
+  const raw = fCol().handle.value.trim();
+  if (!raw) return { entries: [], parsed: [] };
+  const handles = src.single || src.news ? [raw] : raw.split(',').map((h) => h.trim()).filter(Boolean);
+  const entries = src.news ? handles : handles.map((h) => (/^https?:/i.test(h) ? h : (src.entry || src.build)(h)));
+  return { entries, parsed: window.parseNewsSources(entries.join(', ')) };
+}
 
 function updateColumnPreview() {
-  const f = fCol();
-  const src = window.sourceById(f.source.value);
+  const src = currentSource();
   $('#handleLabel').textContent = src.field.label;
-  f.handle.placeholder = src.field.placeholder;
-  $('#multiHint').style.display = editing || src.news ? 'none' : '';
-  $('#newsHint').style.display = src.news ? '' : 'none';
-  $('#filterRow').style.display = src.news ? '' : 'none';
-  $('#pvLabel').textContent = src.news ? 'Reads:' : 'Opens:';
-  const hs = handlesFromInput();
-  const h = hs[0] ?? '';
-  if (src.news) {
-    if (!titleTouched) f.title.value = 'News feed';
-    f.title.placeholder = 'Auto';
-    const list = window.parseNewsSources(h);
-    const name = { x: '𝕏 X API', telegram: 'TG', rss: 'RSS' };
-    $('#urlPreview').textContent = list.length ? list.map((s) => `${name[s.kind]}  ${s.label}`).join('\n') : '—';
-    $('#colError').textContent = '';
-    return;
-  }
-  if (!titleTouched) f.title.value = hs.length > 1 ? '' : (h || src.optional ? src.title(h) : '');
-  f.title.placeholder = hs.length > 1 ? `${hs.length} columns, auto titles` : 'Auto';
-  $('#urlPreview').textContent = h || src.optional
-    ? hs.map((x) => src.build(x)).join('\n')
-    : '—';
+  fCol().handle.placeholder = src.field.placeholder;
+  $('#multiHint').style.display = src.news || src.single ? 'none' : '';
+  const name = { x: '𝕏 X API', telegram: 'TG', rss: 'RSS' };
+  const { parsed } = readInput();
+  $('#urlPreview').textContent = parsed.map((s) => `${name[s.kind]}  ${s.label}`).join('\n') || '—';
   $('#colError').textContent = '';
 }
 
-$('#selSource').addEventListener('change', () => {
-  const f = fCol();
-  f.color.value = window.sourceById(f.source.value).color;
-  updateColumnPreview();
-});
+$('#selSource').addEventListener('change', updateColumnPreview);
 $('#inpHandle').addEventListener('input', () => {
   // Pasted a full link? Switch to the matching source automatically.
   const f = fCol();
-  const d = window.sourceById(f.source.value).news ? null : window.detectSource(f.handle.value);
+  const d = editing ? null : window.detectSource(f.handle.value);
   if (d) {
-    const target = d.source.id === 'website' && f.source.value === 'rss' ? 'rss' : d.source.id;
-    if (target !== f.source.value) { f.source.value = target; f.color.value = window.sourceById(target).color; }
-    if (!['rss', 'website'].includes(target)) f.handle.value = d.handle;
+    f.source.value = d.source.id;
+    if (d.source.id !== 'rss') f.handle.value = d.handle;
   }
   updateColumnPreview();
 });
-$('#inpTitle').addEventListener('input', () => { titleTouched = fCol().title.value.trim() !== ''; });
 
 function openColumnDialog(col = null) {
   editing = col;
   const f = fCol();
-  $('#dlgColumnTitle').textContent = col ? 'Edit source' : 'Add source';
-  const src = window.sourceById(col?.source || 'x');
-  f.source.value = src.id;
+  $('#dlgColumnTitle').textContent = col ? 'Edit News feed' : 'Add a source to the News feed';
+  for (const el of f.querySelectorAll('.add-only')) el.style.display = col ? 'none' : '';
+  for (const el of f.querySelectorAll('.edit-only')) el.style.display = col ? '' : 'none';
+  f.source.value = 'telegram';
   f.handle.value = col?.handle ?? '';
   f.title.value = col?.title || '';
-  titleTouched = !!col;
-  f.color.value = col?.color || src.color;
+  f.color.value = col?.color || '#ffd54f';
   f.filter.value = col?.filter || 'news';
   updateColumnPreview();
   $('#dlgColumn').showModal();
   f.handle.focus();
 }
 
-$('#formColumn').addEventListener('submit', (e) => {
+$('#formColumn').addEventListener('submit', async (e) => {
   if (e.submitter?.value !== 'ok') return;
+  e.preventDefault(); // closed below, once the input is accepted
   const f = fCol();
-  const src = window.sourceById(f.source.value);
-  const handles = handlesFromInput();
-  if (!handles.length && !src.optional) { e.preventDefault(); $('#colError').textContent = `Please enter a ${src.field.label.toLowerCase()}.`; return; }
-  if (src.news && !window.parseNewsSources(handles[0]).length) {
-    e.preventDefault(); $('#colError').textContent = 'No sources recognised. Use @handle, tg:channel or a feed link.'; return;
+  const fail = (msg) => { $('#colError').textContent = msg; };
+  const { entries, parsed } = readInput();
+  if (!parsed.length) { fail('No source recognised. Check the name or link.'); return; }
+
+  if (editing) {
+    Object.assign(editing, { handle: f.handle.value.trim(), title: f.title.value.trim() || 'News feed', color: f.color.value, filter: f.filter.value });
+    $('#dlgColumn').close();
+    save(); render();
+    return;
   }
-  const list = handles.length ? handles : [''];
-  const cols = list.map((h) => ({
-    source: src.id, handle: h, type: src.type, url: src.news ? '' : cleanUrl(src.build(h)),
-    title: (list.length === 1 && f.title.value.trim()) || src.title(h), color: f.color.value,
-    ...(src.news ? { filter: f.filter.value } : {}),
-  }));
-  const bad = cols.find((c) => c.type !== 'news' && !/^https:\/\//i.test(c.url));
-  if (bad) { e.preventDefault(); $('#colError').textContent = `"${bad.url}" is not a valid https:// link.`; return; }
-  if (editing && editing.type === 'news' && !src.news) delete editing.filter;
-  if (editing) Object.assign(editing, cols[0]);
-  else cols.forEach((c, i) => config.columns.push({ id: 'c' + Date.now().toString(36) + i, ...c }));
-  if (!editing && !src.news) config.singleFeed = false; // otherwise the new column would be invisible
+
+  if (parsed.length !== entries.length) { fail('One of these names is not valid, or is entered twice.'); return; }
+  const col = feedColumn();
+  const have = new Set(window.parseNewsSources(col.handle).map(sourceKey));
+  const fresh = entries.filter((_, i) => !have.has(sourceKey(parsed[i])));
+  const freshParsed = parsed.filter((s) => !have.has(sourceKey(s)));
+  if (!fresh.length) { fail('Already in your News feed.'); return; }
+
+  // Read each free source once before adding it. X is not test-read because posts cost money.
+  const btn = e.submitter;
+  btn.disabled = true;
+  fail('');
+  $('#urlPreview').textContent = 'Checking…';
+  let note = '';
+  try {
+    const free = freshParsed.filter((s) => s.kind !== 'x');
+    if (free.length) {
+      const res = await window.api.fetchNews(free);
+      if (res.errors.length) {
+        updateColumnPreview();
+        fail(res.errors.map((x) => `Cannot read ${x.source}: ${x.message}`).join('\n'));
+        return;
+      }
+      const opts = { mode: col.filter || 'news', keywords: config.keywords, muteWords: config.muteWords };
+      const kept = res.items.filter((it) => window.NewsFilter.classify(it, opts).keep).length;
+      note = `${kept} of ${res.items.length} posts pass the news filter`;
+    }
+    if (free.length < freshParsed.length && !(await window.api.xStatus()).hasToken) {
+      note = [note, 'X posts appear after you add an X API token in Settings'].filter(Boolean).join('; ');
+    }
+  } catch (err) {
+    updateColumnPreview();
+    fail(`Could not check the source: ${err.message || err}`);
+    return;
+  } finally {
+    btn.disabled = false;
+  }
+  if (!$('#dlgColumn').open) return; // cancelled while checking
+  col.handle = [col.handle, ...fresh].filter(Boolean).join(', ');
+  $('#dlgColumn').close();
   save(); render();
-  if (!editing) setTimeout(() => { $('#board').scrollLeft = $('#board').scrollWidth; }, 50);
+  setStatus(`Added ${freshParsed.map((s) => s.label).join(', ')}${note ? ` (${note})` : ''}`);
 });
 
 // Select a value, adding an option for it if it is not one of the presets
@@ -488,8 +362,6 @@ function openSettings() {
   f.refreshPreset.value = preset ? String(secs) : 'custom';
   f.autoRefreshSeconds.value = secs || 60;
   showCustomRefresh();
-  f.columnWidth.value = config.columnWidth;
-  f.zoom.value = config.zoom;
   f.keywords.value = (config.keywords || []).join(', ');
   f.notifyOnKeyword.checked = !!config.notifyOnKeyword;
   f.muteWords.value = (config.muteWords || []).join(', ');
@@ -517,17 +389,14 @@ $('#btnForgetToken').onclick = async () => {
 $('#dlgSettings').addEventListener('close', async () => {
   const rv = $('#dlgSettings').returnValue;
   if (rv === 'reset') {
-    if (confirm('Reset all columns and settings to the defaults?')) { config = await window.api.resetConfig(); render(); }
+    if (confirm('Reset all sources and settings to the defaults?')) { config = await window.api.resetConfig(); render(); }
     return;
   }
   if (rv !== 'ok') return;
   const f = $('#formSettings');
-  const widthChanged = Number(f.columnWidth.value) !== config.columnWidth;
   config.autoRefreshSeconds = f.refreshPreset.value === 'custom'
     ? Math.max(15, Number(f.autoRefreshSeconds.value) || 60)
     : Number(f.refreshPreset.value);
-  config.columnWidth = Math.min(900, Math.max(280, Number(f.columnWidth.value) || 420));
-  config.zoom = Math.min(1.5, Math.max(0.5, Number(f.zoom.value) || 1));
   config.keywords = f.keywords.value.split(',').map((s) => s.trim()).filter(Boolean);
   config.notifyOnKeyword = f.notifyOnKeyword.checked;
   config.muteWords = f.muteWords.value.split(',').map((s) => s.trim()).filter(Boolean);
@@ -539,15 +408,12 @@ $('#dlgSettings').addEventListener('close', async () => {
     try { await window.api.setXToken(f.xToken.value.trim()); } catch (err) { alert(`Could not save the X token: ${err.message || err}`); }
     f.xToken.value = '';
   }
-  if (widthChanged) document.documentElement.style.setProperty('--col-w', `${config.columnWidth}px`);
-  for (const { impl } of instances.values()) impl.applyZoom();
   scheduleRefresh();
-  for (const c of config.columns) if (c.type === 'rss' || c.type === 'news') instances.get(c.id)?.impl.refresh();
+  for (const { impl } of instances.values()) impl.refresh();
 });
 
 // ---------- top bar ----------
 $('#btnRefreshAll').onclick = refreshAll;
-$('#btnLayout').onclick = () => { config.singleFeed = !singleFeedColumn(); save(); render(); };
 $('#btnAdd').onclick = () => openColumnDialog();
 $('#btnSettings').onclick = openSettings;
 window.addEventListener('keydown', (e) => {
@@ -560,6 +426,5 @@ setInterval(() => {
 // ---------- start ----------
 (async () => {
   config = await window.api.getConfig();
-  config.columns = config.columns.map((c) => window.inferSource({ ...c, url: cleanUrl(c.url) }));
   render();
 })();

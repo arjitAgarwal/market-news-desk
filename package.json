@@ -2,7 +2,7 @@
   "name": "market-news-desk",
   "productName": "Market News Desk",
   "version": "1.0.0",
-  "description": "Multi-column market news desk for Windows: X accounts, TradingView News Flow and RSS feeds on one screen.",
+  "description": "Market news desk for Windows: Telegram, RSS, Google News and X merged into one filtered News feed.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

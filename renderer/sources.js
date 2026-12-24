@@ -1,12 +1,14 @@
 // Source catalogue
 // ----------------------------------------------------------------------------
-// Each source turns a channel / handle name into a column. To support a new
-// platform, add one entry here - nothing else needs to change.
-//   type:        'web' (shows the page) or 'rss' (native headline list)
+// Each source turns a channel / handle name into an entry of the News feed's
+// source list (read by parseNewsSources below). To support a new platform that
+// has an RSS feed, add one entry here.
+//   type:        how it is read: 'x', 'telegram' or 'rss'
 //   field:       label + placeholder for the channel/handle box
 //   build(h):    handle -> URL
+//   entry(h):    handle -> text stored in the source list (default: build(h))
 //   match(url):  URL -> handle (lets users paste a full link), or null
-//   optional:    handle may be left empty
+//   single:      the whole input is one entry (not comma separated)
 // ----------------------------------------------------------------------------
 
 const clean = (h) => String(h || '').trim().replace(/^@/, '').replace(/\/+$/, '');
@@ -23,26 +25,21 @@ window.SOURCES = [
     match: () => null,
   },
   {
-    id: 'x', label: 'X (Twitter)', badge: '𝕏', color: '#e7e9ea', type: 'web',
+    id: 'x', label: 'X (Twitter)', badge: '𝕏', color: '#e7e9ea', type: 'x',
+    entry: (h) => `@${clean(h)}`,
     field: { label: 'Handle', placeholder: 'redboxindia  or  @FirstSquawk' },
     build: (h) => `https://x.com/${clean(h)}`,
     title: (h) => `@${clean(h)}`,
     match: (u) => (/(^|\.)(x|twitter)\.com$/i.test(u.hostname) && firstPath(u) ? firstPath(u) : null),
   },
   {
-    id: 'telegram', label: 'Telegram channel', badge: 'TG', color: '#29b6f6', type: 'web',
+    id: 'telegram', label: 'Telegram channel', badge: 'TG', color: '#29b6f6', type: 'telegram',
+    entry: (h) => `tg:${clean(h).replace(/^tg:/i, '')}`,
     field: { label: 'Public channel name', placeholder: 'e.g. stockmarketnews' },
     build: (h) => `https://t.me/s/${clean(h)}`,
     title: (h) => `TG · ${clean(h)}`,
     match: (u) => (/^(t\.me|telegram\.me)$/i.test(u.hostname)
       ? (u.pathname.split('/').filter(Boolean).find((p) => p !== 's') || null) : null),
-  },
-  {
-    id: 'youtube', label: 'YouTube channel', badge: '▶', color: '#ff0000', type: 'web',
-    field: { label: 'Channel handle', placeholder: 'e.g. CNBCAwaaz' },
-    build: (h) => `https://www.youtube.com/@${clean(h)}/streams`,
-    title: (h) => `YT · ${clean(h)}`,
-    match: (u) => (/youtube\.com$/i.test(u.hostname) && firstPath(u).startsWith('@') ? firstPath(u).slice(1) : null),
   },
   {
     id: 'reddit', label: 'Reddit subreddit', badge: 'r/', color: '#ff5700', type: 'rss',
@@ -59,13 +56,6 @@ window.SOURCES = [
     match: (u) => { const m = /bsky\.app$/i.test(u.hostname) && u.pathname.match(/^\/profile\/([^/]+)/); return m ? m[1] : null; },
   },
   {
-    id: 'threads', label: 'Threads', badge: '@', color: '#b0b0b0', type: 'web',
-    field: { label: 'Handle', placeholder: 'e.g. cnbctv18' },
-    build: (h) => `https://www.threads.net/@${clean(h)}`,
-    title: (h) => `Threads · ${clean(h)}`,
-    match: (u) => (/threads\.(net|com)$/i.test(u.hostname) && firstPath(u).startsWith('@') ? firstPath(u).slice(1) : null),
-  },
-  {
     id: 'mastodon', label: 'Mastodon', badge: 'M', color: '#6364ff', type: 'rss',
     field: { label: 'Account (user@server)', placeholder: 'e.g. reuters@mastodon.social' },
     build: (h) => { const [user, server] = clean(h).split('@'); return `https://${server || 'mastodon.social'}/@${user}.rss`; },
@@ -73,43 +63,22 @@ window.SOURCES = [
     match: () => null,
   },
   {
-    id: 'tradingview', label: 'TradingView news', badge: 'TV', color: '#2962ff', type: 'web', optional: true,
-    field: { label: 'Symbol (empty = News Flow)', placeholder: 'e.g. NSE:RELIANCE  or leave empty' },
-    build: (h) => {
-      const s = clean(h).toUpperCase().replace(':', '-');
-      return s ? `https://www.tradingview.com/symbols/${s}/news/` : 'https://www.tradingview.com/news-flow/';
-    },
-    title: (h) => (clean(h) ? `TV · ${clean(h).toUpperCase()}` : 'TradingView News Flow'),
-    match: (u) => {
-      if (!/tradingview\.com$/i.test(u.hostname)) return null;
-      const m = u.pathname.match(/^\/symbols\/([^/]+)/i);
-      return m ? m[1].replace('-', ':') : '';
-    },
-  },
-  {
-    id: 'googlenews', label: 'Google News search', badge: 'G', color: '#34a853', type: 'rss',
+    id: 'googlenews', label: 'Google News search', badge: 'G', color: '#34a853', type: 'rss', single: true,
     field: { label: 'Search keywords', placeholder: 'e.g. RBI policy  or  Nifty' },
     build: (h) => `https://news.google.com/rss/search?q=${encodeURIComponent(String(h).trim())}&hl=en-IN&gl=IN&ceid=IN:en`,
     title: (h) => `News · ${String(h).trim()}`,
     match: (u) => (/news\.google\.com$/i.test(u.hostname) ? u.searchParams.get('q') : null),
   },
   {
-    id: 'rss', label: 'RSS / Atom feed', badge: 'RSS', color: '#fb8c00', type: 'rss',
+    id: 'rss', label: 'RSS / Atom feed', badge: 'RSS', color: '#fb8c00', type: 'rss', single: true,
     field: { label: 'Feed URL', placeholder: 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms' },
     build: (h) => String(h).trim(),
     title: (h) => { const u = tryUrl(String(h).trim()); return u ? u.hostname.replace(/^www\./, '') : 'Feed'; },
     match: (u) => (/(rss|atom|feed|\.xml)/i.test(u.pathname + u.search) ? u.toString() : null),
   },
-  {
-    id: 'website', label: 'Any website', badge: '🌐', color: '#26a69a', type: 'web',
-    field: { label: 'Page URL', placeholder: 'https://economictimes.indiatimes.com/markets' },
-    build: (h) => String(h).trim(),
-    title: (h) => { const u = tryUrl(String(h).trim()); return u ? u.hostname.replace(/^www\./, '') : 'Website'; },
-    match: (u) => u.toString(), // fallback: anything
-  },
 ];
 
-window.sourceById = (id) => window.SOURCES.find((s) => s.id === id) || window.SOURCES.find((s) => s.id === 'website');
+window.sourceById = (id) => window.SOURCES.find((s) => s.id === id) || window.SOURCES.find((s) => s.id === 'rss');
 
 // Paste any link -> { source, handle }
 window.detectSource = (text) => {
@@ -155,12 +124,4 @@ window.parseNewsSources = (text) => {
     if (/^\w{1,15}$/.test(h)) add('x', h, `@${h}`);
   }
   return out;
-};
-
-// For columns saved before sources existed: work out source + handle from the URL
-window.inferSource = (col) => {
-  if (col.source) return col;
-  const d = window.detectSource(col.url);
-  if (d) return { ...col, source: d.source.id, handle: d.handle };
-  return { ...col, source: col.type === 'rss' ? 'rss' : 'website', handle: col.url };
 };

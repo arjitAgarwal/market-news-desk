@@ -2,11 +2,10 @@
   "migrations": [
     "news-feed-column",
     "free-sources-v1",
-    "single-feed-v1"
+    "single-feed-v1",
+    "feed-only-v1"
   ],
   "autoRefreshSeconds": 180,
-  "columnWidth": 380,
-  "zoom": 0.85,
   "keywords": [
     "RBI",
     "Nifty",
@@ -16,7 +15,6 @@
   ],
   "notifyOnKeyword": true,
   "muteWords": [],
-  "singleFeed": true,
   "xMinIntervalSeconds": 3600,
   "xPostsPerFetch": 5,
   "xMonthlyBudgetUSD": 5,
@@ -30,69 +28,6 @@
       "source": "news",
       "filter": "news",
       "handle": "@FirstSquawk, @redboxindia, tg:moneycontrolcom, tg:cnbc_tv18, tg:livemint, https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms, https://www.livemint.com/rss/markets, https://www.business-standard.com/rss/markets-106.rss, https://www.cnbctv18.com/commonfeeds/v1/cne/rss/market.xml, https://www.thehindubusinessline.com/markets/feeder/default.rss, https://news.google.com/rss/search?q=site:reuters.com+markets+when:1d&hl=en-IN&gl=IN&ceid=IN:en, https://news.google.com/rss/search?q=site:reuters.com+india+business+when:1d&hl=en-IN&gl=IN&ceid=IN:en, https://news.google.com/rss/search?q=site:hindi.cnbctv18.com+when:1d&hl=hi&gl=IN&ceid=IN:hi"
-    },
-    {
-      "id": "redboxindia",
-      "title": "RedBox India",
-      "type": "web",
-      "url": "https://x.com/redboxindia",
-      "color": "#e53935",
-      "source": "x",
-      "handle": "redboxindia"
-    },
-    {
-      "id": "cnbc_awaaz",
-      "title": "CNBC Awaaz",
-      "type": "web",
-      "url": "https://x.com/cnbc_awaaz",
-      "color": "#1e88e5",
-      "source": "x",
-      "handle": "cnbc_awaaz"
-    },
-    {
-      "id": "reutersbiz",
-      "title": "Reuters Business",
-      "type": "web",
-      "url": "https://x.com/ReutersBiz",
-      "color": "#fb8c00",
-      "source": "x",
-      "handle": "ReutersBiz"
-    },
-    {
-      "id": "moneycontrol",
-      "title": "Moneycontrol",
-      "type": "web",
-      "url": "https://x.com/moneycontrolcom",
-      "color": "#43a047",
-      "source": "x",
-      "handle": "moneycontrolcom"
-    },
-    {
-      "id": "tv_newsflow",
-      "title": "TradingView News Flow",
-      "type": "web",
-      "url": "https://www.tradingview.com/news-flow/",
-      "color": "#2962ff",
-      "source": "tradingview",
-      "handle": ""
-    },
-    {
-      "id": "firstsquawk",
-      "title": "First Squawk",
-      "type": "web",
-      "url": "https://x.com/FirstSquawk",
-      "color": "#8e24aa",
-      "source": "x",
-      "handle": "FirstSquawk"
-    },
-    {
-      "id": "et_rss",
-      "title": "ET Markets (RSS)",
-      "type": "rss",
-      "url": "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
-      "color": "#00897b",
-      "source": "rss",
-      "handle": "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"
     }
   ]
 }
