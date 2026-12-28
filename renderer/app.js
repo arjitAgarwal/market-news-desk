@@ -508,6 +508,7 @@ async function showXStatus() {
   $('#btnForgetToken').style.display = s.hasToken ? '' : 'none';
 }
 $('#btnSources').onclick = () => { $('#dlgSettings').close('cancel'); showTab('sources'); };
+$('#btnAllSources').onclick = () => { $('#dlgColumn').close('cancel'); showTab('sources'); };
 $('#btnResetTopics').onclick = async () => {
   if (!confirm('Bring back the original Market News topics and remove the ones you added?')) return;
   config.marketTopics = [];

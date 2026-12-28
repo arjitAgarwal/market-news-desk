@@ -46,7 +46,7 @@ name is reported instead of being added.
 - New platforms with an RSS feed are added in `renderer/sources.js`, one entry per platform.
 
 ## Managing sources
-**⚙ Settings → Manage sources** opens a page listing every News Feed source with its type, how many posts it gave, how recent
+**⚙ Settings → Manage sources**, or **View all sources** in the ＋ Add source window, opens a page listing every News Feed source with its type, how many posts it gave, how recent
 the newest one is, and any error. **Delete** removes a source at once; **Undo** brings back the last one deleted.
 Deleting a source also removes it from Gain & Loss News.
 
