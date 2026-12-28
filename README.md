@@ -9,6 +9,8 @@ Indian market news in four tabs (`Ctrl+1` to `Ctrl+4`):
 | **Gain & Loss News** | Split screen: news about stocks gaining (left) and falling (right) |
 | **Ask AI** | Questions answered by ChatGPT, Gemini or Claude, optionally with your latest headlines |
 
+News can be shown in **Hindi**: ⚙ Settings → *News language*.
+
 ## Run it (ready-made build)
 1. Unzip `Market-News-Desk-win64.zip` anywhere (e.g. `C:\Apps\MarketNewsDesk`).
 2. Double-click **Market News Desk.exe**. (Windows SmartScreen may warn because the app is unsigned: *More info → Run anyway*.)
@@ -18,7 +20,7 @@ Indian market news in four tabs (`Ctrl+1` to `Ctrl+4`):
 |---|---|
 | ⟳ Refresh / `Ctrl+R` | Refresh now |
 | ＋ Add source | Add a channel, account or feed **to the News feed** |
-| ⚙ Settings | Auto-refresh interval, keywords, mute words, X API |
+| ⚙ Settings | News language (original / Hindi), auto-refresh interval, keywords, mute words, X API |
 | 👁 (feed header) | Show / hide the posts the filter removed |
 | ✎ (feed header) | Edit or remove sources, change the filter, title and colour |
 
@@ -87,6 +89,18 @@ Reads your News Feed sources plus Google News searches, and sorts by what the **
 "52-week high" / "slumps", "lower circuit", "down 5%", and Hindi equivalents). No prices are used. Headlines about only the Sensex, gold,
 profits and so on are left out; one naming both rising and falling stocks appears on both sides. The words are in `renderer/momentum.js`.
 
+## News in Hindi
+**⚙ Settings → News language → हिन्दी** shows headlines in Hindi in the News Feed, Market News and Gain & Loss News tabs, and in
+keyword notifications. Hover over a headline to see the original. Menus, buttons and source names stay in English.
+
+- Headlines are sent to Google Translate's free web endpoint; no key is needed. It is unofficial, so it may be limited or stop
+  working: the app then shows the original text with a warning, and tries again on a later refresh (after at least a minute).
+- Machine translation can get names and numbers wrong. Check the original before acting on a headline.
+- Keywords, mute words, the filter and Ask AI use the original text. An English keyword still marks and alerts on its headline,
+  but the word itself is highlighted only if it stays in English in the translation.
+- Posts removed by the filter (👁) are not translated.
+- Translations are cached in `%APPDATA%\Market News Desk\translations.json`, so each headline is normally sent once.
+
 ## Ask AI setup
 **⚙ Settings → Ask AI**: choose a provider, paste its API key, and optionally a model (*Test key and list models* shows the choices).
 
@@ -119,6 +133,7 @@ npm run pack:win     # build dist\Market News Desk-win32-x64
 ```
 main.js               Main process: window, security, config, RSS / Telegram / X API fetching
 ai.js                 Ask AI: ChatGPT, Gemini and Claude, streaming
+translate.js          Hindi translation of headlines, with a cache
 preload.js            Safe bridge (window.api) between UI and main process
 default-config.json   Default sources and settings
 renderer/index.html   UI shell, dialogs

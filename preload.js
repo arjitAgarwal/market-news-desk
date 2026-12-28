@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   saveConfig: (cfg) => ipcRenderer.invoke('config:save', cfg),
   resetConfig: () => ipcRenderer.invoke('config:reset'),
   fetchNews: (sources) => ipcRenderer.invoke('news:fetch', sources),
+  toHindi: (texts) => ipcRenderer.invoke('news:toHindi', texts),
   xStatus: () => ipcRenderer.invoke('x:status'),
   setXToken: (token) => ipcRenderer.invoke('x:setToken', token),
   aiStatus: () => ipcRenderer.invoke('ai:status'),

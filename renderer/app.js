@@ -30,6 +30,25 @@ const timeAgo = (d) => {
 const setStatus = (msg) => { $('#status').textContent = msg; };
 const save = () => window.api.saveConfig(config);
 
+// ---------- news language ----------
+// Filtering, keywords and duplicate merging always use the original text; Hindi is display only.
+const hindi = new Map(); // original text -> Hindi
+const newsText = (it) => (config.newsLanguage === 'hi' && hindi.get(it.text)) || it.text;
+// Returns an error message, or '' when everything is translated
+async function loadHindi(items) {
+  if (config.newsLanguage !== 'hi') return '';
+  const texts = [...new Set(items.map((it) => it.text))].filter((t) => !hindi.has(t));
+  if (!texts.length) return '';
+  try {
+    const res = await window.api.toHindi(texts);
+    texts.forEach((t, i) => { if (res.texts[i]) hindi.set(t, res.texts[i]); });
+    for (const k of hindi.keys()) { if (hindi.size <= 5000) break; hindi.delete(k); }
+    return res.error;
+  } catch (err) {
+    return `Hindi translation failed: ${err.message || err}`;
+  }
+}
+
 // ---------- column types ----------
 const COLUMN_TYPES = {
   // Merged + filtered news from X (official API), Telegram channels and RSS feeds
@@ -67,17 +86,22 @@ const COLUMN_TYPES = {
           // New-item flash + keyword notifications (never on the first load)
           const re = kwRegex();
           const firstLoad = seen === null;
-          let notified = 0;
+          const alerts = [];
           for (const it of shown) {
             it.isNew = !firstLoad && !seen.has(it.id);
-            if (it.isNew && re && col.notify !== false && config.notifyOnKeyword && notified < 3 && new RegExp(re.source, 'i').test(it.text)) {
-              notified++;
-              new Notification(`${col.title} · ${it.source}`, { body: it.text.slice(0, 200) }).onclick = () => it.link && window.api.openExternal(it.link);
+            if (it.isNew && re && col.notify !== false && config.notifyOnKeyword && alerts.length < 3 && new RegExp(re.source, 'i').test(it.text)) {
+              alerts.push(it);
             }
           }
           seen = new Set([...shown.map((i) => i.id), ...(seen || [])].slice(0, 2000));
-          view = { shown, hidden: hidden.slice(0, 150), errors: res.errors };
+          const mine = view = { shown, hidden: hidden.slice(0, 150), errors: res.errors };
+          if (firstLoad) draw(); // show something at once; Hindi follows
+          const problem = await loadHindi(shown);
+          if (problem) mine.errors = [...mine.errors, { source: 'हिन्दी', message: problem }];
           draw();
+          for (const it of alerts) {
+            new Notification(`${col.title} · ${it.source}`, { body: newsText(it).slice(0, 200) }).onclick = () => it.link && window.api.openExternal(it.link);
+          }
           lastRefreshAt = Date.now();
           showRefreshTimes();
           ctx.meta(`${shown.length} news · ${hidden.length} filtered${res.noToken ? ' · X off (no token)' : ''} · ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`);
@@ -96,7 +120,7 @@ const COLUMN_TYPES = {
         const reason = it.reason ? ` <span class="reason">${esc(it.reason)}</span>` : '';
         return `<div class="src"><span class="chip" style="--k:${color}">${esc(it.source)}</span>${also}${reason}` +
           `<span class="when">${esc(timeAgo(it.date))}</span></div>` +
-          `<div class="t">${highlight(it.text, re).replace(/\n/g, '<br>')}</div>`;
+          `<div class="t">${highlight(newsText(it), re).replace(/\n/g, '<br>')}</div>`;
       }
 
       function draw() {
@@ -123,7 +147,7 @@ const COLUMN_TYPES = {
             (!it.isHidden && reTest && reTest.test(it.text) ? ' match' : '');
           div.dataset.id = it.id;
           div.innerHTML = itemHtml(it, re);
-          div.title = it.link || '';
+          div.title = [newsText(it) !== it.text && it.text, it.link].filter(Boolean).join('\n\n');
           div.onclick = () => it.link && window.api.openExternal(it.link);
           frag.appendChild(div);
         }
@@ -453,6 +477,7 @@ async function openSettings(toAi = false) {
   f.refreshPreset.value = preset ? String(secs) : 'custom';
   f.autoRefreshSeconds.value = secs || 60;
   showCustomRefresh();
+  f.newsLanguage.value = config.newsLanguage || 'original';
   f.keywords.value = (config.keywords || []).join(', ');
   f.notifyOnKeyword.checked = !!config.notifyOnKeyword;
   f.muteWords.value = (config.muteWords || []).join(', ');
@@ -489,6 +514,7 @@ $('#dlgSettings').addEventListener('close', async () => {
   config.autoRefreshSeconds = f.refreshPreset.value === 'custom'
     ? Math.max(15, Number(f.autoRefreshSeconds.value) || 60)
     : Number(f.refreshPreset.value);
+  config.newsLanguage = f.newsLanguage.value;
   config.keywords = f.keywords.value.split(',').map((s) => s.trim()).filter(Boolean);
   config.notifyOnKeyword = f.notifyOnKeyword.checked;
   config.muteWords = f.muteWords.value.split(',').map((s) => s.trim()).filter(Boolean);
@@ -512,6 +538,8 @@ $('#dlgSettings').addEventListener('close', async () => {
   }
   scheduleRefresh();
   for (const { impl } of instances.values()) impl.refresh();
+  for (const t of Object.values(TABS)) t.at = 0; // other tabs pick up the changes when next shown
+  refreshTab();
 });
 
 // ---------- top bar ----------
