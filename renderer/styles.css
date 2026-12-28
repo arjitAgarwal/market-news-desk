@@ -154,3 +154,4 @@ fieldset button { padding: 1px 8px; font-size: 12px; }
 .src-status { flex: 0 1 300px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .src-status.good { color: #26a69a; } .src-status.warn { color: #ffb74d; } .src-status.bad { color: #ef5350; }
 .src-row button.danger { margin: 0; }
+#btnAllSources { margin-right: auto; }
