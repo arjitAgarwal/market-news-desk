@@ -59,7 +59,7 @@ const COLUMN_TYPES = {
       feed.className = 'feed';
       body.appendChild(feed);
       const sources = window.parseNewsSources(col.handle);
-      const kindColor = { x: '#e7e9ea', telegram: '#29b6f6', rss: '#fb8c00' };
+      const kindColor = { x: '#e7e9ea', telegram: '#29b6f6', rss: '#fb8c00', exchange: '#ba68c8' };
       let seen = null; // ids already shown
       let showHidden = false;
       let view = null; // { shown, hidden, errors }
@@ -307,13 +307,19 @@ function updateColumnPreview() {
   $('#handleLabel').textContent = src.field.label;
   fCol().handle.placeholder = src.field.placeholder;
   $('#multiHint').style.display = src.news || src.single ? 'none' : '';
-  const name = { x: '𝕏 X API', telegram: 'TG', rss: 'RSS' };
+  const name = { x: '𝕏 X API', telegram: 'TG', rss: 'RSS', exchange: '🏛' };
   const { parsed } = readInput();
   $('#urlPreview').textContent = parsed.map((s) => `${name[s.kind]}  ${s.label}`).join('\n') || '—';
   $('#colError').textContent = '';
 }
 
-$('#selSource').addEventListener('change', updateColumnPreview);
+let presetText = ''; // text put in the box by the chosen source, removed again if another one is chosen
+$('#selSource').addEventListener('change', () => {
+  const box = fCol().handle;
+  if (!box.value.trim() || box.value === presetText) box.value = currentSource().preset || '';
+  presetText = currentSource().preset || '';
+  updateColumnPreview();
+});
 $('#inpHandle').addEventListener('input', () => {
   // Pasted a full link? Switch to the matching source automatically.
   const f = fCol();

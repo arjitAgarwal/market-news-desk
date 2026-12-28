@@ -3,7 +3,8 @@
     "news-feed-column",
     "free-sources-v1",
     "single-feed-v1",
-    "feed-only-v1"
+    "feed-only-v1",
+    "exchange-filings-v1"
   ],
   "newsLanguage": "original",
   "autoRefreshSeconds": 180,
@@ -31,7 +32,7 @@
       "color": "#ffd54f",
       "source": "news",
       "filter": "news",
-      "handle": "@FirstSquawk, @redboxindia, tg:moneycontrolcom, tg:cnbc_tv18, tg:livemint, https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms, https://www.livemint.com/rss/markets, https://www.business-standard.com/rss/markets-106.rss, https://www.cnbctv18.com/commonfeeds/v1/cne/rss/market.xml, https://www.thehindubusinessline.com/markets/feeder/default.rss, https://news.google.com/rss/search?q=site:reuters.com+markets+when:1d&hl=en-IN&gl=IN&ceid=IN:en, https://news.google.com/rss/search?q=site:reuters.com+india+business+when:1d&hl=en-IN&gl=IN&ceid=IN:en, https://news.google.com/rss/search?q=site:hindi.cnbctv18.com+when:1d&hl=hi&gl=IN&ceid=IN:hi"
+      "handle": "@FirstSquawk, @redboxindia, tg:moneycontrolcom, tg:cnbc_tv18, tg:livemint, https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms, https://www.livemint.com/rss/markets, https://www.business-standard.com/rss/markets-106.rss, https://www.cnbctv18.com/commonfeeds/v1/cne/rss/market.xml, https://www.thehindubusinessline.com/markets/feeder/default.rss, https://news.google.com/rss/search?q=site:reuters.com+markets+when:1d&hl=en-IN&gl=IN&ceid=IN:en, https://news.google.com/rss/search?q=site:reuters.com+india+business+when:1d&hl=en-IN&gl=IN&ceid=IN:en, https://news.google.com/rss/search?q=site:hindi.cnbctv18.com+when:1d&hl=hi&gl=IN&ceid=IN:hi, nse:announcements, bse:announcements"
     }
   ]
 }

@@ -3,11 +3,12 @@
 // Each source turns a channel / handle name into an entry of the News feed's
 // source list (read by parseNewsSources below). To support a new platform that
 // has an RSS feed, add one entry here.
-//   type:        how it is read: 'x', 'telegram' or 'rss'
+//   type:        how it is read: 'x', 'telegram', 'exchange' or 'rss'
 //   field:       label + placeholder for the channel/handle box
 //   build(h):    handle -> URL
 //   entry(h):    handle -> text stored in the source list (default: build(h))
 //   match(url):  URL -> handle (lets users paste a full link), or null
+//   preset:      text put in the box when the source is chosen
 //   single:      the whole input is one entry (not comma separated)
 // ----------------------------------------------------------------------------
 
@@ -40,6 +41,15 @@ window.SOURCES = [
     title: (h) => `TG · ${clean(h)}`,
     match: (u) => (/^(t\.me|telegram\.me)$/i.test(u.hostname)
       ? (u.pathname.split('/').filter(Boolean).find((p) => p !== 's') || null) : null),
+  },
+  {
+    // Company filings, read by exchanges.js in the main process
+    id: 'exchange', label: 'NSE / BSE announcements', badge: '🏛', color: '#ba68c8', type: 'exchange', preset: 'NSE, BSE',
+    entry: (h) => (/^(nse|bse)$/i.test(clean(h)) ? `${clean(h).toLowerCase()}:announcements` : ''),
+    field: { label: 'Exchange (NSE, BSE or both)', placeholder: 'NSE, BSE' },
+    build: () => '',
+    title: (h) => `${clean(h).toUpperCase()} announcements`,
+    match: () => null,
   },
   {
     id: 'reddit', label: 'Reddit subreddit', badge: 'r/', color: '#ff5700', type: 'rss',
@@ -91,9 +101,10 @@ window.detectSource = (text) => {
   return null;
 };
 
-// News feed source list -> [{ kind: 'x'|'telegram'|'rss', id, label }]
+// News feed source list -> [{ kind: 'x'|'telegram'|'exchange'|'rss', id, label }]
 //   @handle or handle      -> X account (X API)
 //   tg:channel, t.me/...   -> public Telegram channel
+//   nse:announcements, bse:announcements -> company filings
 //   r/subreddit            -> Reddit feed
 //   any other link         -> RSS / Atom feed (x.com and t.me links are recognised)
 window.parseNewsSources = (text) => {
@@ -109,6 +120,8 @@ window.parseNewsSources = (text) => {
     if (/^(t\.me|telegram\.me|x\.com|twitter\.com)\//i.test(tok)) tok = `https://${tok}`;
     const tg = tok.match(/^(tg|telegram):@?(\w+)$/i);
     if (tg) { add('telegram', tg[2], `TG · ${tg[2]}`); continue; }
+    const ex = tok.match(/^(nse|bse):announcements$/i);
+    if (ex) { add('exchange', ex[1].toLowerCase(), `${ex[1].toUpperCase()} announcements`); continue; }
     const r = tok.match(/^\/?r\/(\w+)$/i);
     if (r) { add('rss', window.sourceById('reddit').build(r[1]), `r/${r[1]}`); continue; }
     if (/^https?:\/\//i.test(tok)) {
