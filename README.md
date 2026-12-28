@@ -5,7 +5,7 @@ Indian market news in four tabs (`Ctrl+1` to `Ctrl+4`):
 | Tab | What it shows |
 |---|---|
 | **News Feed** | Your own sources (Telegram, RSS, Google News, Reddit, Bluesky, Mastodon, paid X) merged, filtered and de-duplicated |
-| **Market News** | Market-wide news by topic (indices, FII/DII, results, economy, global, commodities, IPO) and a search for anything, from Google News |
+| **Market News** | Market-wide news by topic (indices, FII/DII, results, economy, global, commodities, IPO), your own topics, and a search for anything, from Google News |
 | **Gain & Loss News** | Split screen: news about stocks gaining (left) and falling (right) |
 | **Ask AI** | Questions answered by ChatGPT, Gemini or Claude, optionally with your latest headlines |
 
@@ -83,6 +83,15 @@ Each feed contributes at most its newest 50 items.
 
 The filter lives in `renderer/news-filter.js`: `classify(item) -> { keep, reason }`. Swap in an AI classifier later
 without touching anything else.
+
+## Your own Market News topics
+In **Market News**, type a word such as `Banks` in the search box and click **＋ Add topic**. It becomes a button next to the
+built-in topics. Add several at once with commas (`Banks, Auto, Pharma`); click **×** on a topic to remove it.
+
+- A topic shows Google News results for exactly those words from the last 7 days (newest 50, before filtering). If they are too broad, be more
+  specific: `bank shares`, or `auto OR EV`.
+- Your topics are also included in **All** (last 24 hours). Each one is an extra Google News request, and Google may refuse
+  some (HTTP 429) if there are many.
 
 ## Gain & Loss News
 Reads your News Feed sources plus Google News searches, and sorts by what the **headline says** about shares ("surges", "upper circuit",

@@ -114,6 +114,10 @@ fieldset button { padding: 1px 8px; font-size: 12px; }
 .topics { display: flex; gap: 6px; flex-wrap: wrap; }
 .topic { border-radius: 14px; padding: 3px 12px; }
 .topic.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.my-topic { display: inline-flex; }
+.my-topic .topic { border-radius: 14px 0 0 14px; }
+.my-topic .remove { border-radius: 0 14px 14px 0; border-left: 0; padding: 3px 8px; color: var(--muted); }
+.my-topic .remove:hover { color: #ef5350; }
 .search { display: flex; gap: 6px; margin-left: auto; }
 .search input { width: 260px; }
 
