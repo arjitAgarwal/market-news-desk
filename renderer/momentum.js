@@ -51,7 +51,7 @@
       const half = root.querySelector(`.half.${side}`);
       const google = QUERIES[side].map((q) => window.sourceById('googlenews').build(`${q} when:1d`));
       return COLUMN_TYPES.news.create(
-        { title: side === 'gain' ? 'Gaining' : 'Losing', handle: [builtFor, ...google].join(', '), filter: 'news', notify: false, accept: (it) => classify(it.text)[side] },
+        { title: side === 'gain' ? 'Gaining' : 'Losing', handle: [builtFor, ...google].join(', '), filter: 'news', notify: false, accept: (it) => it.kind !== 'exchange' && classify(it.text)[side] },
         half.querySelector('.col-body'),
         { loading: (on) => half.classList.toggle('is-loading', on), meta: (t) => { half.querySelector('.half-meta').textContent = t; } },
       );

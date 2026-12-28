@@ -60,6 +60,7 @@
     const mute = wordsRegex(muteWords);
     if (mute && mute.test(full)) return { keep: false, reason: 'muted word' };
     if (mode === 'all') return { keep: true };
+    if (item.kind === 'exchange' && mode === 'news') return { keep: true }; // routine filings are already left out
 
     const kw = wordsRegex(keywords);
     if (mode === 'keywords') return kw && kw.test(full) ? { keep: true } : { keep: false, reason: 'no keyword' };
@@ -108,7 +109,8 @@
       for (let i = kept.length - 1; i >= 0; i--) {
         const k = kept[i];
         if (t && k.t && t - k.t > windowHours * 3600e3) break;
-        if (similar(tk, k.tk)) { dup = k; break; }
+        // Filings share standard wording: only those of the same company can be the same story
+        if (it.company === k.item.company && similar(tk, k.tk)) { dup = k; break; }
       }
       if (dup) {
         if (dup.item.source !== it.source && !dup.item.also.includes(it.source)) dup.item.also.push(it.source);

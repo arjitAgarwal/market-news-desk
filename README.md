@@ -4,7 +4,7 @@ Indian market news in four tabs (`Ctrl+1` to `Ctrl+4`):
 
 | Tab | What it shows |
 |---|---|
-| **News Feed** | Your own sources (Telegram, RSS, Google News, Reddit, Bluesky, Mastodon, paid X) merged, filtered and de-duplicated |
+| **News Feed** | Your own sources (Telegram, RSS, Google News, NSE / BSE announcements, Reddit, Bluesky, Mastodon, paid X) merged, filtered and de-duplicated |
 | **Market News** | Market-wide news by topic (indices, FII/DII, results, economy, global, commodities, IPO), your own topics, and a search for anything, from Google News |
 | **Gain & Loss News** | Split screen: news about stocks gaining (left) and falling (right) |
 | **Ask AI** | Questions answered by ChatGPT, Gemini or Claude, optionally with your latest headlines |
@@ -32,6 +32,7 @@ name is reported instead of being added.
 |---|---|---|
 | X (Twitter) | `FirstSquawk` or `@FirstSquawk` | paid X API |
 | Telegram channel | public channel name, e.g. `marketnews` | free |
+| NSE / BSE announcements | `NSE`, `BSE` or both | free |
 | Reddit | subreddit, e.g. `IndianStreetBets` | free |
 | Bluesky | `reuters.com` | free |
 | Mastodon | `user@server` | free |
@@ -50,6 +51,7 @@ In the ✎ editor the source list is plain text, separated by commas:
 |---|---|---|
 | `@FirstSquawk` or `FirstSquawk` | X account, via the official X API | about $0.005 per post fetched |
 | `tg:channel` or a t.me link | public Telegram channel | free |
+| `nse:announcements`, `bse:announcements` | company filings with the exchange | free |
 | `r/IndianStreetBets` | Reddit | free |
 | any feed link | RSS / Atom | free |
 
@@ -70,6 +72,17 @@ In the ✎ editor the source list is plain text, separated by commas:
 
 Moneycontrol's own RSS feeds (`moneycontrol.com/rss/...`) stopped updating around 2024: use its Telegram channel instead.
 Each feed contributes at most its newest 50 items.
+
+### NSE and BSE announcements
+What companies file with the exchanges, often before news sites report it: board meetings and results, orders won, acquisitions, fund raising,
+dividends, credit ratings, management changes, legal orders, price-movement queries and similar. Clicking one opens the filing.
+
+- Routine filings (trading window closures, fund NAVs, shareholding disclosures, newspaper copies...) are left out, as are filings the
+  company labelled only "General" or "Updates", which are occasionally important. The word lists are in `exchanges.js`.
+- Up to the newest 75 per exchange are shown, read at most about once a minute. BSE shows filings from the last 3 days.
+- The exchanges often give only the kind of filing, not a real headline; open the filing for details.
+- NSE is read from its official RSS feed. BSE is read from the data service behind its website, which is not a documented API and may change.
+- They are not used in Gain & Loss News.
 
 ### X API setup
 1. Create an app at the X Developer Console (developer.x.com), buy pay-per-use credits, copy the app's **Bearer token**.
@@ -146,6 +159,7 @@ npm run pack:win     # build dist\Market News Desk-win32-x64
 ```
 main.js               Main process: window, security, config, RSS / Telegram / X API fetching
 ai.js                 Ask AI: ChatGPT, Gemini and Claude, streaming
+exchanges.js          NSE and BSE announcements
 translate.js          Hindi translation of headlines, with a cache
 preload.js            Safe bridge (window.api) between UI and main process
 default-config.json   Default sources and settings

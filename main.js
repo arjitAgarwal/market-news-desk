@@ -7,6 +7,7 @@ const { XMLParser } = require('fast-xml-parser');
 const DEFAULT_CONFIG = require('./default-config.json');
 const createAI = require('./ai');
 const createTranslator = require('./translate');
+const createExchanges = require('./exchanges');
 // Plain Chrome user agent (some sites serve degraded pages to "Electron" UAs)
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -90,6 +91,17 @@ function migrate(cfg) {
     cfg.columns = [news];
     for (const k of ['singleFeed', 'columnWidth', 'zoom']) delete cfg[k];
     done.add('feed-only-v1');
+    changed = true;
+  }
+  if (!done.has('exchange-filings-v1')) {
+    // NSE and BSE announcements join the existing feed
+    const news = (cfg.columns || []).find((c) => c.type === 'news');
+    if (news) {
+      for (const e of ['nse:announcements', 'bse:announcements']) {
+        if (!String(news.handle || '').toLowerCase().includes(e)) news.handle = [news.handle, e].filter(Boolean).join(', ');
+      }
+    }
+    done.add('exchange-filings-v1');
     changed = true;
   }
   if (changed) cfg.migrations = [...done];
@@ -367,12 +379,18 @@ function memo(key, fn, ms = 20000) {
   return items;
 }
 
+const exchanges = createExchanges({ parseXml: (s) => xml.parse(s), stripHtml, userAgent: CHROME_UA });
+
 async function fetchNewsSource(src) {
   if (src.kind === 'x') {
     if (!/^[A-Za-z0-9_]{1,15}$/.test(src.id)) throw new Error('Invalid X handle');
     const r = await fetchXHandle(src.id);
     if (r.error) { const e = new Error(r.error); e.code = r.code; e.items = r.items; throw e; }
     return r.items;
+  }
+  if (src.kind === 'exchange') {
+    if (!Object.hasOwn(exchanges, src.id)) throw new Error('Unknown exchange');
+    return memo(`exchange:${src.id}`, exchanges[src.id], 55000); // at most about once a minute
   }
   if (src.kind === 'telegram') return memo(`tg:${src.id}`, () => fetchTelegram(src.id));
   if (src.kind === 'rss') {
