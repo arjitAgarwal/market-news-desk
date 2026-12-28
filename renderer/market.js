@@ -1,5 +1,6 @@
 // "Market News" tab: market-wide news by topic, the user's own topics, and a search for
-// news on anything. Own topics are kept in config.marketTopics as plain search words.
+// news on anything. Own topics are kept in config.marketTopics as plain search words;
+// removed built-in ones are listed in config.hiddenTopics.
 (function () {
   const TOPICS = [
     { id: 'indices', label: 'Nifty & Sensex', q: 'nifty sensex' },
@@ -10,70 +11,101 @@
     { id: 'commodities', label: 'Oil, gold, rupee', q: 'crude oil OR gold price OR rupee dollar India' },
     { id: 'ipo', label: 'IPO', q: 'IPO India listing GMP' },
   ];
+  const MAX_TOPICS = 12; // "All" makes one Google News request per topic, and Google refuses too many
   const newsUrl = (q, days = 1) => window.sourceById('googlenews').build(`${q} when:${days}d`);
   let impl = null;
-  let feedEl, loadingEl, metaEl, input, topicsEl;
-  let current = 'all'; // selected topic: 'all', a TOPICS id, 'my:<words>', or null for a search
-  let drawn = null; // own topics the buttons were drawn with
+  let feedEl, loadingEl, metaEl, input, topicsEl, addBtn;
+  let current = 'all'; // selected topic: 'all', a built-in id, 'my:<words>', or null for a search
+  let drawn = null; // topics the buttons were drawn with
 
   function show(queries, days) {
     impl?.destroy();
+    feedEl.replaceChildren(); // also clears the "no topics" message
     impl = COLUMN_TYPES.news.create(
       { title: 'Market News', handle: queries.map((q) => newsUrl(q, days)).join(', '), filter: 'news', notify: false },
       feedEl,
       { loading: (on) => loadingEl.classList.toggle('is-loading', on), meta: (t) => { metaEl.textContent = t; } },
     );
   }
+  // Topics on screen, built-in ones first: { id, label, q, days }
   const myTopics = () => config.marketTopics || [];
+  const hiddenTopics = () => config.hiddenTopics || [];
+  const topicList = () => [
+    ...TOPICS.filter((t) => !hiddenTopics().includes(t.id)),
+    ...myTopics().map((words) => ({ id: `my:${words}`, label: words, q: words, days: 7 })),
+  ];
   const mark = () => { for (const b of topicsEl.querySelectorAll('.topic')) b.classList.toggle('on', b.dataset.id === current); };
   function pick(id) {
     current = id;
     mark();
-    if (id === 'all') show([...TOPICS.map((t) => t.q), ...myTopics()]);
-    else if (id.startsWith('my:')) show([id.slice(3)], 7);
-    else show([TOPICS.find((t) => t.id === id).q]);
+    const list = topicList();
+    if (id !== 'all') { const t = list.find((x) => x.id === id); show([t.q], t.days); return; }
+    if (list.length) { show(list.map((t) => t.q)); return; }
+    impl?.destroy();
+    impl = null;
+    metaEl.textContent = '';
+    loadingEl.classList.remove('is-loading');
+    feedEl.innerHTML = '<div class="empty">No topics left. Add one with ＋ Add topic, or bring back the original ones in ⚙ Settings.</div>';
   }
 
   function drawTopics() {
-    drawn = JSON.stringify(myTopics());
+    const list = topicList();
+    drawn = JSON.stringify(list);
     const button = (id, label) => {
       const b = document.createElement('button');
       b.className = 'topic'; b.textContent = label; b.dataset.id = id;
       b.onclick = () => { input.value = ''; pick(id); };
       return b;
     };
-    const own = myTopics().map((words) => {
+    topicsEl.replaceChildren(button('all', 'All'), ...list.map((t) => {
       const box = document.createElement('span');
-      box.className = 'my-topic';
+      box.className = 'topic-box';
       const x = document.createElement('button');
-      x.className = 'remove'; x.textContent = '×'; x.title = `Remove "${words}"`;
-      x.onclick = () => removeTopic(words);
-      box.append(button(`my:${words}`, words), x);
+      x.className = 'remove'; x.textContent = '×'; x.title = `Remove "${t.label}"`;
+      x.onclick = () => removeTopic(t);
+      box.append(button(t.id, t.label), x);
       return box;
-    });
-    topicsEl.replaceChildren(button('all', 'All'), ...TOPICS.map((t) => button(t.id, t.label)), ...own);
+    }));
+    addBtn.textContent = `＋ Add topic (${list.length}/${MAX_TOPICS})`;
     mark();
   }
 
-  // Several topics can be added at once, separated by commas
+  // Several topics can be added at once, separated by commas. The name of a removed
+  // built-in topic brings that topic back.
   function addTopics() {
-    const typed = input.value.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean);
+    const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const clean = (s) => s.trim().replace(/\s+/g, ' ');
+    const builtIn = (name) => TOPICS.find((t) => same(t.label, name));
+    const whole = clean(input.value);
+    const typed = builtIn(whole) ? [whole] : whole.split(',').map(clean).filter(Boolean); // "Oil, gold, rupee" is one topic
     if (!typed.length) { input.focus(); setStatus('Type a topic in the box, e.g. Banks, then click ＋ Add topic'); return; }
-    const same = (a) => (b) => a.toLowerCase() === b.toLowerCase();
-    const list = [...myTopics()];
-    for (const t of typed) if (!list.some(same(t))) list.push(t);
-    config.marketTopics = list;
+    const left = []; // over the limit
+    let first = null;
+    for (const name of typed) {
+      let topic = topicList().find((t) => same(t.label, name));
+      if (!topic) {
+        if (topicList().length >= MAX_TOPICS) { left.push(name); continue; }
+        const b = builtIn(name);
+        if (b) config.hiddenTopics = hiddenTopics().filter((id) => id !== b.id);
+        else config.marketTopics = [...myTopics(), name];
+        topic = topicList().find((t) => same(t.label, name));
+      }
+      first ||= topic.id;
+    }
+    input.value = left.join(', '); // still there to add after removing something
+    setStatus(left.length ? `Limit of ${MAX_TOPICS} topics reached. Not added: ${left.join(', ')}. Remove a topic with × first.` : 'Topic saved');
+    if (!first) return;
     save();
-    input.value = '';
-    setStatus('Topic saved');
     drawTopics();
-    pick(`my:${list.find(same(typed[0]))}`);
+    pick(first);
   }
-  function removeTopic(words) {
-    config.marketTopics = myTopics().filter((t) => t !== words);
+  function removeTopic(t) {
+    if (t.id.startsWith('my:')) config.marketTopics = myTopics().filter((words) => words !== t.label);
+    else config.hiddenTopics = [...hiddenTopics(), t.id];
     save();
+    setStatus(`Removed "${t.label}"`);
     drawTopics();
-    if (current === 'all' || current === `my:${words}`) pick('all');
+    if (current === 'all' || current === t.id) pick('all');
   }
 
   window.MarketView = {
@@ -90,7 +122,8 @@
       metaEl = root.querySelector('.col-meta');
       input = root.querySelector('.search input');
       topicsEl = root.querySelector('.topics');
-      root.querySelector('.add-topic').onclick = addTopics;
+      addBtn = root.querySelector('.add-topic');
+      addBtn.onclick = addTopics;
       root.querySelector('.search').addEventListener('submit', (e) => {
         e.preventDefault();
         const q = input.value.trim();
@@ -103,9 +136,9 @@
       pick('all');
     },
     refresh() {
-      if (JSON.stringify(myTopics()) !== drawn) { // settings were reset
+      if (JSON.stringify(topicList()) !== drawn) { // topics were reset in Settings
         drawTopics();
-        if (current === 'all' || current?.startsWith('my:')) { pick('all'); return; }
+        if (current && !topicList().some((t) => t.id === current)) { pick('all'); return; }
       }
       impl?.refresh();
     },

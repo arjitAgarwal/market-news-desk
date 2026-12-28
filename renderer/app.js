@@ -477,6 +477,7 @@ async function openSettings(toAi = false) {
   f.refreshPreset.value = preset ? String(secs) : 'custom';
   f.autoRefreshSeconds.value = secs || 60;
   showCustomRefresh();
+  $('#topicsStatus').textContent = '';
   f.newsLanguage.value = config.newsLanguage || 'original';
   f.keywords.value = (config.keywords || []).join(', ');
   f.notifyOnKeyword.checked = !!config.notifyOnKeyword;
@@ -498,6 +499,14 @@ async function showXStatus() {
     ` This month (${u.month}, estimate): ${u.postReads.toLocaleString('en-IN')} post reads + ${u.userReads} account lookups ≈ $${u.costUSD.toFixed(2)}. Today ≈ $${(u.dayUSD || 0).toFixed(2)}`;
   $('#btnForgetToken').style.display = s.hasToken ? '' : 'none';
 }
+$('#btnResetTopics').onclick = async () => {
+  if (!confirm('Bring back the original Market News topics and remove the ones you added?')) return;
+  config.marketTopics = [];
+  config.hiddenTopics = [];
+  await save();
+  if (TABS.market.ready) window.MarketView.refresh();
+  $('#topicsStatus').textContent = '✔ Original topics restored.';
+};
 $('#btnForgetToken').onclick = async () => {
   if (!confirm('Remove the saved X API token from this PC?')) return;
   await window.api.setXToken('');

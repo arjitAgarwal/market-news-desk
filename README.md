@@ -20,7 +20,7 @@ News can be shown in **Hindi**: ⚙ Settings → *News language*.
 |---|---|
 | ⟳ Refresh / `Ctrl+R` | Refresh now |
 | ＋ Add source | Add a channel, account or feed **to the News feed** |
-| ⚙ Settings | News language (original / Hindi), auto-refresh interval, keywords, mute words, X API |
+| ⚙ Settings | News language (original / Hindi), auto-refresh interval, keywords, mute words, reset topics, X API |
 | 👁 (feed header) | Show / hide the posts the filter removed |
 | ✎ (feed header) | Edit or remove sources, change the filter, title and colour |
 
@@ -84,14 +84,18 @@ Each feed contributes at most its newest 50 items.
 The filter lives in `renderer/news-filter.js`: `classify(item) -> { keep, reason }`. Swap in an AI classifier later
 without touching anything else.
 
-## Your own Market News topics
+## Choosing your Market News topics
 In **Market News**, type a word such as `Banks` in the search box and click **＋ Add topic**. It becomes a button next to the
-built-in topics. Add several at once with commas (`Banks, Auto, Pharma`); click **×** on a topic to remove it.
+built-in topics. Add several at once with commas (`Banks, Auto, Pharma`); click **×** on any topic, built-in or
+your own, to remove it.
 
-- A topic shows Google News results for exactly those words from the last 7 days (newest 50, before filtering). If they are too broad, be more
+- **⚙ Settings → Reset to original topics** brings back the built-in topics and removes your own. To bring back just one built-in
+  topic, add it again by its name, e.g. `IPO`.
+- There can be at most **12 topics** in total (the button shows how many are used), because each one is an extra Google News request
+  in **All** and Google refuses too many (HTTP 429).
+- A topic you add shows Google News results for exactly those words from the last 7 days (newest 50, before filtering). If they are too broad, be more
   specific: `bank shares`, or `auto OR EV`.
-- Your topics are also included in **All** (last 24 hours). Each one is an extra Google News request, and Google may refuse
-  some (HTTP 429) if there are many.
+- **All** shows every topic you have kept or added (last 24 hours).
 
 ## Gain & Loss News
 Reads your News Feed sources plus Google News searches, and sorts by what the **headline says** about shares ("surges", "upper circuit",
