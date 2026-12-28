@@ -140,3 +140,17 @@ fieldset button { padding: 1px 8px; font-size: 12px; }
 .ai-form { display: flex; gap: 8px; padding: 10px 14px 4px; border-top: 1px solid var(--border); }
 .ai-form textarea { flex: 1; resize: none; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
 #viewAI .hint { margin: 0; padding: 0 14px 8px; }
+
+/* Sources page */
+#viewSources .hint { margin: 0; padding: 8px 14px; }
+.src-undo { margin: 0 14px 8px; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; }
+.src-list { flex: 1; min-height: 0; overflow-y: auto; }
+.src-row { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-top: 1px solid var(--border); }
+.src-row:hover { background: var(--panel-2); }
+.src-type { flex: 0 0 170px; color: var(--k); font-weight: 600; font-size: 12px; }
+.src-name { flex: 1 1 0; min-width: 0; }
+.src-name b, .src-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src-name small { color: var(--muted); }
+.src-status { flex: 0 1 300px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.src-status.good { color: #26a69a; } .src-status.warn { color: #ffb74d; } .src-status.bad { color: #ef5350; }
+.src-row button.danger { margin: 0; }
