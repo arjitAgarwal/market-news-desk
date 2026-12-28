@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   setAiKey: (provider, key) => ipcRenderer.invoke('ai:setKey', provider, key),
   aiModels: (provider) => ipcRenderer.invoke('ai:models', provider),
   aiAsk: (request) => ipcRenderer.invoke('ai:ask', request),
+  aiImpact: (item) => ipcRenderer.invoke('ai:impact', item),
   aiStop: (id) => ipcRenderer.invoke('ai:stop', id),
   onAiText: (cb) => { // returns a function that stops listening
     const fn = (_e, msg) => cb(msg);

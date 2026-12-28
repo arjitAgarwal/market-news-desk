@@ -155,3 +155,13 @@ fieldset button { padding: 1px 8px; font-size: 12px; }
 .src-status.good { color: #26a69a; } .src-status.warn { color: #ffb74d; } .src-status.bad { color: #ef5350; }
 .src-row button.danger { margin: 0; }
 #btnAllSources { margin-right: auto; }
+
+/* Stock impact */
+.impact-btn { padding: 0 8px; font-size: 11px; color: var(--muted); }
+.impact-btn.on { color: var(--text); border-color: var(--accent); }
+.impact:not(:empty) { margin-top: 7px; padding: 8px 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; cursor: default; user-select: text; }
+.impact-sides { display: flex; gap: 20px; flex-wrap: wrap; }
+.impact-side { flex: 1 1 220px; min-width: 0; }
+.impact h5 { margin: 0 0 3px; font-size: 12px; } .impact ul { margin: 0; padding-left: 16px; } .impact p { margin: 6px 0 0; }
+.impact-side.up h5 { color: #26a69a; } .impact-side.down h5 { color: #ef5350; }
+.impact i, .impact .none { color: var(--muted); } .impact-error { color: #ffb74d; }

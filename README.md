@@ -133,6 +133,16 @@ keyword notifications. Hover over a headline to see the original. Menus, buttons
 - Posts removed by the filter (👁) are not translated.
 - Translations are cached in `%APPDATA%\Market News Desk\translations.json`, so each headline is normally sent once.
 
+## Stock impact
+Every news item has a **± Impact** button. It asks the AI provider chosen in Settings which NSE / BSE stocks the news may help
+(▲ positive) or hurt (▼ negative), with a short reason. *Indirect* marks a knock-on effect, e.g. on a supplier or rival.
+
+- Needs an API key (see *Ask AI setup*). Each new click is one AI request, so it uses your quota or credit; answers are
+  cached in `%APPDATA%\Market News Desk\impact.json` and cost nothing the second time.
+- Reasons are in Hindi when the news language is Hindi.
+- The AI sees only the headline and short summary, not the full article or filing, and does not look at prices. It can be wrong: this
+  is not investment advice.
+
 ## Ask AI setup
 **⚙ Settings → Ask AI**: choose a provider, paste its API key, and optionally a model (*Test key and list models* shows the choices).
 
@@ -165,6 +175,7 @@ npm run pack:win     # build dist\Market News Desk-win32-x64
 ```
 main.js               Main process: window, security, config, RSS / Telegram / X API fetching
 ai.js                 Ask AI: ChatGPT, Gemini and Claude, streaming
+impact.js             Stock impact of a news item, through the AI provider
 exchanges.js          NSE and BSE announcements
 translate.js          Hindi translation of headlines, with a cache
 preload.js            Safe bridge (window.api) between UI and main process
@@ -177,5 +188,6 @@ renderer/market.js    Market News tab
 renderer/momentum.js  Gain & Loss News tab
 renderer/ai-view.js   Ask AI tab
 renderer/sources-view.js  Sources page
+renderer/impact-view.js  Impact button and answer
 renderer/news-filter.js  News filter (news vs noise) + duplicate merging
 ```

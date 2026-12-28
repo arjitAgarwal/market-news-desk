@@ -75,13 +75,13 @@ module.exports = function createAI({ keyFile, safeStorage }) {
     }
   }
 
-  // ---------- providers: ask(key, model, messages, onText, signal) -> note for the user, or '' ----------
+  // ---------- providers: ask(key, model, messages, onText, signal, system) -> note for the user, or '' ----------
   const ask = {
-    async openai(key, model, messages, onText, signal) {
+    async openai(key, model, messages, onText, signal, system) {
       const res = await http('openai', `${OPENAI}/responses`, {
         method: 'POST', signal,
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, instructions: SYSTEM, input: messages, stream: true, store: false }),
+        body: JSON.stringify({ model, instructions: system, input: messages, stream: true, store: false }),
       });
       let done = false;
       for await (const ev of sse(res)) {
@@ -94,7 +94,7 @@ module.exports = function createAI({ keyFile, safeStorage }) {
       return done ? '' : 'The connection ended before the answer was complete.';
     },
 
-    async gemini(key, model, messages, onText, signal) {
+    async gemini(key, model, messages, onText, signal, system) {
       // Earlier turns go in as a transcript, so nothing has to be stored on Google's side
       const last = messages[messages.length - 1].content;
       const past = messages.slice(0, -1).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n');
@@ -102,7 +102,7 @@ module.exports = function createAI({ keyFile, safeStorage }) {
         method: 'POST', signal,
         headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20' },
         body: JSON.stringify({
-          model, system_instruction: SYSTEM, stream: true, store: false,
+          model, system_instruction: system, stream: true, store: false,
           input: past ? `Conversation so far:\n${past}\n\nReply to this new message:\n${last}` : last,
         }),
       });
@@ -116,12 +116,12 @@ module.exports = function createAI({ keyFile, safeStorage }) {
       return state ? `The answer ended early (${state}).` : 'The connection ended before the answer was complete.';
     },
 
-    async claude(key, model, messages, onText, signal) {
+    async claude(key, model, messages, onText, signal, system) {
       const client = new Anthropic({ apiKey: key, authToken: null });
       const fallback = CLAUDE_FALLBACK.test(model)
         ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {};
       try {
-        const stream = client.beta.messages.stream({ model, max_tokens: 16000, system: SYSTEM, messages, ...fallback }, { signal });
+        const stream = client.beta.messages.stream({ model, max_tokens: 16000, system, messages, ...fallback }, { signal });
         stream.on('text', onText);
         const msg = await stream.finalMessage();
         if (msg.stop_reason === 'refusal') return 'Claude declined to answer this question.';
@@ -161,7 +161,7 @@ module.exports = function createAI({ keyFile, safeStorage }) {
 
   return {
     status, setKey, models,
-    ask: ({ provider, model, messages }, onText, signal) =>
-      ask[provider](needKey(provider), model || PROVIDERS[provider].defaultModel, messages, onText, signal),
+    ask: ({ provider, model, messages, system = SYSTEM }, onText, signal) =>
+      ask[provider](needKey(provider), model || PROVIDERS[provider].defaultModel, messages, onText, signal, system),
   };
 };

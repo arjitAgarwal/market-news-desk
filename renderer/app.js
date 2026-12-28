@@ -120,8 +120,8 @@ const COLUMN_TYPES = {
         const also = it.also?.length ? ` <span class="also">also ${it.also.map(esc).join(', ')}</span>` : '';
         const reason = it.reason ? ` <span class="reason">${esc(it.reason)}</span>` : '';
         return `<div class="src"><span class="chip" style="--k:${color}">${esc(it.source)}</span>${also}${reason}` +
-          `<span class="when">${esc(timeAgo(it.date))}</span></div>` +
-          `<div class="t">${highlight(newsText(it), re).replace(/\n/g, '<br>')}</div>`;
+          `<span class="when">${esc(timeAgo(it.date))}</span>${window.ImpactView.button}</div>` +
+          `<div class="t">${highlight(newsText(it), re).replace(/\n/g, '<br>')}</div><div class="impact"></div>`;
       }
 
       function draw() {
@@ -150,6 +150,7 @@ const COLUMN_TYPES = {
           div.innerHTML = itemHtml(it, re);
           div.title = [newsText(it) !== it.text && it.text, it.link].filter(Boolean).join('\n\n');
           div.onclick = () => it.link && window.api.openExternal(it.link);
+          window.ImpactView.attach(div, it);
           frag.appendChild(div);
         }
         if (showHidden && view.hidden.length) {

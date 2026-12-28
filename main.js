@@ -8,6 +8,7 @@ const DEFAULT_CONFIG = require('./default-config.json');
 const createAI = require('./ai');
 const createTranslator = require('./translate');
 const createExchanges = require('./exchanges');
+const createImpact = require('./impact');
 // Plain Chrome user agent (some sites serve degraded pages to "Electron" UAs)
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -484,6 +485,28 @@ ipcMain.handle('ai:status', () => ai.status());
 ipcMain.handle('ai:setKey', (_e, provider, key) => ai.setKey(provider, key));
 ipcMain.handle('ai:models', (_e, provider) => ai.models(provider));
 ipcMain.handle('ai:stop', (_e, id) => aiRunning.get(id)?.abort());
+// Stock impact of one news item, from the provider chosen in Settings
+const impact = createImpact({
+  ask: (request, onText, signal) => {
+    const cfg = loadConfig().ai || {};
+    const provider = cfg.provider || 'gemini';
+    return ai.ask({ provider, model: cfg.models?.[provider], ...request }, onText, signal);
+  },
+  load: () => readJson(userFile('impact.json'), []),
+  store: (entries) => writeJson(userFile('impact.json'), entries),
+});
+ipcMain.handle('ai:impact', async (_e, item) => {
+  try {
+    return await impact({
+      text: String(item?.text || '').slice(0, 4000), summary: String(item?.summary || '').slice(0, 1000),
+      source: String(item?.source || ''), date: String(item?.date || ''), hindi: !!item?.hindi,
+    });
+  } catch (err) {
+    if (/abort|timeout/i.test(err.name)) throw new Error('The AI took too long. Try again.');
+    if (err instanceof TypeError && /fetch failed|terminated/.test(err.message)) throw new Error('Could not reach the AI provider. Check your internet connection.');
+    throw err;
+  }
+});
 ipcMain.handle('ai:ask', async (e, { id, provider, model, messages }) => {
   const ctrl = new AbortController();
   aiRunning.set(id, ctrl);
