@@ -440,13 +440,22 @@ ipcMain.handle('news:fetch', async (_e, sources) => {
   const items = [];
   const errors = [];
   let noToken = false;
+  const perSource = results.map((r, i) => {
+    const got = r.value || r.reason?.items || [];
+    return {
+      kind: list[i].kind, id: list[i].id, count: got.length,
+      newest: got.reduce((max, it) => Math.max(max, Date.parse(it.date) || 0), 0),
+      noToken: r.reason?.code === 'no-token',
+      error: r.status === 'rejected' ? r.reason?.message || String(r.reason) : '',
+    };
+  });
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') { items.push(...r.value); return; }
     if (r.reason?.items) items.push(...r.reason.items);
     if (r.reason?.code === 'no-token') { noToken = true; return; }
     errors.push({ source: list[i].label || list[i].id, message: r.reason?.message || String(r.reason) });
   });
-  return { items, errors, noToken, usage: usageReport() };
+  return { items, errors, noToken, sources: perSource, usage: usageReport() };
 });
 
 // Hindi news

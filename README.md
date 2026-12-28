@@ -20,6 +20,7 @@ News can be shown in **Hindi**: ⚙ Settings → *News language*.
 |---|---|
 | ⟳ Refresh / `Ctrl+R` | Refresh now |
 | ＋ Add source | Add a channel, account or feed **to the News feed** |
+| ⚙ Settings → Manage sources | See every source and delete the ones you do not need |
 | ⚙ Settings | News language (original / Hindi), auto-refresh interval, keywords, mute words, reset topics, X API |
 | 👁 (feed header) | Show / hide the posts the filter removed |
 | ✎ (feed header) | Edit or remove sources, change the filter, title and colour |
@@ -43,6 +44,11 @@ name is reported instead of being added.
 - Pages without a feed (TradingView News Flow, YouTube, Threads, ordinary websites) cannot be added. For a news site
   without RSS, try a Google News search such as `site:reuters.com markets`.
 - New platforms with an RSS feed are added in `renderer/sources.js`, one entry per platform.
+
+## Managing sources
+**⚙ Settings → Manage sources** opens a page listing every News Feed source with its type, how many posts it gave, how recent
+the newest one is, and any error. **Delete** removes a source at once; **Undo** brings back the last one deleted.
+Deleting a source also removes it from Gain & Loss News.
 
 ## How the feed works
 In the ✎ editor the source list is plain text, separated by commas:
@@ -170,5 +176,6 @@ renderer/app.js       News feed, dialogs, settings
 renderer/market.js    Market News tab
 renderer/momentum.js  Gain & Loss News tab
 renderer/ai-view.js   Ask AI tab
+renderer/sources-view.js  Sources page
 renderer/news-filter.js  News filter (news vs noise) + duplicate merging
 ```

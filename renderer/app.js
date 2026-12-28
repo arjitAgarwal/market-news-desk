@@ -72,6 +72,7 @@ const COLUMN_TYPES = {
         ctx.loading(true);
         try {
           const res = await window.api.fetchNews(sources);
+          window.SourcesView.update(res.sources);
           const opts = { mode: col.filter || 'news', keywords: config.keywords, muteWords: config.muteWords };
           const kept = [];
           const hidden = [];
@@ -232,18 +233,19 @@ const TABS = {
   market: { el: '#viewMarket', view: () => window.MarketView },
   momentum: { el: '#viewMomentum', view: () => window.MomentumView },
   ai: { el: '#viewAI', view: () => window.AIView },
+  sources: { el: '#viewSources', view: () => window.SourcesView }, // no tab button: opened from Settings
 };
 let activeTab = 'feed';
 function showTab(id) {
   activeTab = id;
   for (const [k, t] of Object.entries(TABS)) {
     $(t.el).hidden = k !== id;
-    $(`#tabs [data-tab="${k}"]`).classList.toggle('on', k === id);
+    $(`#tabs [data-tab="${k}"]`)?.classList.toggle('on', k === id);
   }
   const t = TABS[id];
   if (!t.view) return;
   if (!t.ready) { t.ready = true; t.at = Date.now(); t.view().init($(t.el)); }
-  else if (Date.now() - t.at > 60000) refreshTab();
+  else if (id === 'sources' || Date.now() - t.at > 60000) refreshTab();
 }
 function refreshTab() {
   const t = TABS[activeTab];
@@ -505,6 +507,7 @@ async function showXStatus() {
     ` This month (${u.month}, estimate): ${u.postReads.toLocaleString('en-IN')} post reads + ${u.userReads} account lookups ≈ $${u.costUSD.toFixed(2)}. Today ≈ $${(u.dayUSD || 0).toFixed(2)}`;
   $('#btnForgetToken').style.display = s.hasToken ? '' : 'none';
 }
+$('#btnSources').onclick = () => { $('#dlgSettings').close('cancel'); showTab('sources'); };
 $('#btnResetTopics').onclick = async () => {
   if (!confirm('Bring back the original Market News topics and remove the ones you added?')) return;
   config.marketTopics = [];

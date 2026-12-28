@@ -30,6 +30,7 @@
   <main id="viewMarket" class="board" hidden></main>
   <main id="viewMomentum" class="board" hidden></main>
   <main id="viewAI" class="board" hidden></main>
+  <main id="viewSources" class="board" hidden></main>
 
   <!-- Add / edit column -->
   <dialog id="dlgColumn">
@@ -67,6 +68,11 @@
   <dialog id="dlgSettings">
     <form method="dialog" id="formSettings">
       <h3>Settings</h3>
+      <fieldset>
+        <legend>News sources</legend>
+        <p class="hint">See every source of your News feed and delete the ones you do not need.
+          <button type="button" id="btnSources">Manage sources</button></p>
+      </fieldset>
       <label>News language
         <select name="newsLanguage">
           <option value="original">Original (as published)</option>
@@ -153,6 +159,7 @@
   <script src="market.js"></script>
   <script src="momentum.js"></script>
   <script src="ai-view.js"></script>
+  <script src="sources-view.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
