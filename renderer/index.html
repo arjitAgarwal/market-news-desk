@@ -67,6 +67,13 @@
   <dialog id="dlgSettings">
     <form method="dialog" id="formSettings">
       <h3>Settings</h3>
+      <label>News language
+        <select name="newsLanguage">
+          <option value="original">Original (as published)</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+        </select>
+      </label>
+      <p class="hint">Hindi sends the headlines to Google Translate (free, no key). Hover over a headline to see the original.</p>
       <label>Auto-refresh news every
         <select name="refreshPreset" id="selRefresh">
           <option value="30">30 seconds</option>

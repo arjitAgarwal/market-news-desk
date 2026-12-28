@@ -6,6 +6,7 @@ const { XMLParser } = require('fast-xml-parser');
 
 const DEFAULT_CONFIG = require('./default-config.json');
 const createAI = require('./ai');
+const createTranslator = require('./translate');
 // Plain Chrome user agent (some sites serve degraded pages to "Electron" UAs)
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -430,6 +431,14 @@ ipcMain.handle('news:fetch', async (_e, sources) => {
   return { items, errors, noToken, usage: usageReport() };
 });
 
+// Hindi news
+const translator = createTranslator({
+  load: () => readJson(userFile('translations.json'), []),
+  store: (entries) => writeJson(userFile('translations.json'), entries),
+});
+ipcMain.handle('news:toHindi', (_e, texts) =>
+  translator.toHindi(Array.isArray(texts) ? texts.slice(0, 500).map(String) : []));
+
 ipcMain.handle('x:status', () => ({
   hasToken: !!getXToken(),
   encryption: safeStorage.isEncryptionAvailable(),
@@ -474,6 +483,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  translator.flush();
   if (xCache) { clearTimeout(xCacheTimer); writeJson(xCacheFile(), xCache); }
 });
 

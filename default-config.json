@@ -5,6 +5,7 @@
     "single-feed-v1",
     "feed-only-v1"
   ],
+  "newsLanguage": "original",
   "autoRefreshSeconds": 180,
   "keywords": [
     "RBI",
