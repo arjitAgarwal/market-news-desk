@@ -121,7 +121,7 @@ const COLUMN_TYPES = {
         const reason = it.reason ? ` <span class="reason">${esc(it.reason)}</span>` : '';
         return `<div class="src"><span class="chip" style="--k:${color}">${esc(it.source)}</span>${also}${reason}` +
           `<span class="when">${esc(timeAgo(it.date))}</span>${window.ImpactView.button}</div>` +
-          `<div class="t">${highlight(newsText(it), re).replace(/\n/g, '<br>')}</div><div class="impact"></div>`;
+          `<div class="t">${highlight(newsText(it), re).replace(/\n/g, '<br>')}</div>${config.stockTags === false || it.isHidden ? '' : window.StockTags.html(it)}<div class="impact"></div>`;
       }
 
       function draw() {
@@ -487,6 +487,7 @@ async function openSettings(toAi = false) {
   f.autoRefreshSeconds.value = secs || 60;
   showCustomRefresh();
   $('#topicsStatus').textContent = '';
+  f.stockTags.checked = config.stockTags !== false;
   f.newsLanguage.value = config.newsLanguage || 'original';
   f.keywords.value = (config.keywords || []).join(', ');
   f.notifyOnKeyword.checked = !!config.notifyOnKeyword;
@@ -535,6 +536,7 @@ $('#dlgSettings').addEventListener('close', async () => {
     ? Math.max(15, Number(f.autoRefreshSeconds.value) || 60)
     : Number(f.refreshPreset.value);
   config.newsLanguage = f.newsLanguage.value;
+  config.stockTags = f.stockTags.checked;
   config.keywords = f.keywords.value.split(',').map((s) => s.trim()).filter(Boolean);
   config.notifyOnKeyword = f.notifyOnKeyword.checked;
   config.muteWords = f.muteWords.value.split(',').map((s) => s.trim()).filter(Boolean);

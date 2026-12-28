@@ -6,6 +6,7 @@
     "feed-only-v1",
     "exchange-filings-v1"
   ],
+  "stockTags": true,
   "newsLanguage": "original",
   "autoRefreshSeconds": 180,
   "keywords": [

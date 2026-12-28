@@ -60,6 +60,7 @@
 
   window.MomentumView = {
     classify,
+    words: { GAIN, LOSS }, // also used by stock-tags.js
     init(el) {
       root = el;
       const half = (side, title) => `<div class="half column ${side}"><div class="loading"></div>

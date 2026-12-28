@@ -165,3 +165,9 @@ fieldset button { padding: 1px 8px; font-size: 12px; }
 .impact h5 { margin: 0 0 3px; font-size: 12px; } .impact ul { margin: 0; padding-left: 16px; } .impact p { margin: 6px 0 0; }
 .impact-side.up h5 { color: #26a69a; } .impact-side.down h5 { color: #ef5350; }
 .impact i, .impact .none { color: var(--muted); } .impact-error { color: #ffb74d; }
+
+/* Automatic stock tags */
+.stock-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.stock-tag { font-size: 11px; font-weight: 700; padding: 0 7px; border: 1px solid; border-radius: 10px; }
+.stock-tag.up { color: #26a69a; } .stock-tag.down { color: #ef5350; }
+.stock-tag.indirect { font-weight: 400; border-style: dashed; opacity: .8; }
